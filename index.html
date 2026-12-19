@@ -1304,23 +1304,35 @@
         showToast('Editing cannot be applied yet. Please create Viral Clips first.');
         return false;
       }
-      setWorkflowStageProgress(proj, 'edit', 10);
-      await new Promise(resolve => setTimeout(resolve, 120));
+      const report = document.getElementById('editingReport');
+      const showEditingProgress = (percent, message) => {
+        setWorkflowStageProgress(proj, 'edit', percent);
+        if (report) {
+          report.classList.remove('hidden');
+          report.innerHTML =
+            '<div class="font-extrabold text-cyan-200 mb-1">EDITING IN PROGRESS · ' + percent + '%</div>' +
+            '<div class="w-full h-2 rounded-full bg-slate-700 overflow-hidden"><div class="h-full rounded-full bg-cyan-400 transition-all duration-300" style="width:' + percent + '%"></div></div>' +
+            '<div class="mt-1 text-slate-200">' + message + '</div>';
+        }
+      };
+      const waitForVisibleProgress = () => new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 650)));
+      showEditingProgress(10, 'Reading your selected editing settings…');
+      await waitForVisibleProgress();
       const ratio = document.getElementById('aspectRatioSelect')?.value || '9:16';
       const subject = document.getElementById('subjectTrackSelect')?.value || 'Center Crop';
       const quality = document.getElementById('qualitySelect')?.value || '1080p';
       const zoom = Math.max(1, Math.min(1.4, Number(document.getElementById('zoomLevelSelect')?.value || 1)));
-      setWorkflowStageProgress(proj, 'edit', 45);
-      await new Promise(resolve => setTimeout(resolve, 120));
+      showEditingProgress(45, 'Applying frame, crop and subject framing…');
+      await waitForVisibleProgress();
       proj.editSettings = { ratio, subject, quality, zoom, appliedAt: Date.now() };
-      setWorkflowStageProgress(proj, 'edit', 75);
-      await new Promise(resolve => setTimeout(resolve, 120));
+      showEditingProgress(75, 'Saving export quality and zoom settings…');
+      await waitForVisibleProgress();
       const hasCaptions = proj.clips.some(clip => Array.isArray(clip.lines) && clip.lines.length);
-      const report = document.getElementById('editingReport');
       if (report) {
-        report.classList.remove('hidden');
-        report.innerHTML = '<div class="font-extrabold text-emerald-300 mb-1">✓ EDITING APPLIED</div>' +
-          '<div>✓ Frame / crop: ' + ratio + '</div>' +
+        report.innerHTML =
+          '<div class="font-extrabold text-emerald-300 mb-1">✓ EDITING APPLIED · 100%</div>' +
+          '<div class="w-full h-2 rounded-full bg-slate-700 overflow-hidden"><div class="h-full rounded-full bg-emerald-400" style="width:100%"></div></div>' +
+          '<div class="mt-2">✓ Frame / crop: ' + ratio + '</div>' +
           '<div>✓ Subject framing: ' + subject + '</div>' +
           '<div>✓ Export quality: ' + quality + '</div>' +
           '<div>✓ Zoom: ' + zoom.toFixed(2) + 'x</div>' +
@@ -1344,12 +1356,15 @@
       const w = ensureWorkflowState(p);
       if (!w.clips) { showToast('Please create Viral Clips first.'); return; }
       w.stage = 2;
+      w.edit = false;
+      w.progress.edit = 0;
       updateWorkflowProgress();
-      // Always rebuild and reveal the report, even if this project was edited earlier.
+      // Reveal the report area before starting so progress is visible immediately.
       const report = document.getElementById('editingReport');
       if (report) {
         report.classList.remove('hidden');
-        report.innerHTML = '<div class="font-extrabold text-cyan-200">EDITING · APPLYING SETTINGS…</div>';
+        report.innerHTML = '<div class="font-extrabold text-cyan-200">EDITING · STARTING…</div>';
+        report.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
       if (!(await applyEditingStage(p))) return;
       w.edit = true;
