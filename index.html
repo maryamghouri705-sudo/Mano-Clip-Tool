@@ -1277,29 +1277,46 @@
           const clip=clips[index];
           const start=Math.max(0,Number(clip.startSec)||0);
           const end=Math.max(start+3,Number(clip.endSec)||(start+(parseFloat(String(clip.duration||'30').split(':').pop())||30)));
-          const spoken=(transcriptChunks||[]).filter(item=>{
+          const clipDuration=Math.max(1,end-start);
+          const clipTranscript=(transcriptChunks||[]).filter(item=>{
             const stamp=Array.isArray(item.timestamp)?item.timestamp:[0,0];
             return Number(stamp[1])>start && Number(stamp[0])<end;
-          }).map(item=>item.text||'').join(' ');
+          }).sort((a,b)=>(Number(a.timestamp?.[0])||0)-(Number(b.timestamp?.[0])||0));
           const captionText=(clip.lines||[]).map(line=>Array.isArray(line.words)?line.words.join(' '):(line.text||'')).join(' ');
-          const clipContext=spoken||captionText||[clip.hook,clip.title,clip.topic].filter(Boolean).join(' ');
-          const query=brollSearchTerms(clipContext);
-          if(!query) {
-            proj.brollStatus='No spoken topic found for clip '+(index+1)+'. No unrelated image will be inserted.';
-            continue;
-          }
-          proj.brollStatus='Finding a visual for clip '+(index+1)+' of '+clips.length+': '+query;
-          setWorkflowStageProgress(proj,'broll',Math.min(94,80+Math.round((index/Math.max(1,clips.length))*14)));
-          updateBrollStatus();
-          try {
-            const asset=await findFreeBrollImage(query,usedImageKeys);
+          const clipContext=clipTranscript.map(item=>item.text||'').join(' ')||captionText||[clip.hook,clip.title,clip.topic].filter(Boolean).join(' ');
+          // Divide each clip into two chronological speech windows. Each window
+          // gets its own topic search so the exported visual changes with the
+          // spoken subject instead of showing one still image for most of the clip.
+          const midpoint=start+clipDuration/2;
+          const windows=clipTranscript.length
+            ? [
+                {from:start,to:midpoint,items:clipTranscript.filter(item=>(Number(item.timestamp?.[0])||0)<midpoint && (Number(item.timestamp?.[1])||0)>start)},
+                {from:midpoint,to:end,items:clipTranscript.filter(item=>(Number(item.timestamp?.[0])||0)<end && (Number(item.timestamp?.[1])||0)>=midpoint)}
+              ]
+            : [{from:start,to:end,items:[]}];
+          for(let part=0;part<windows.length;part++) {
             if(!isCurrentRun()) return;
-            if(asset) {
-              if(asset.imageKey) usedImageKeys.add(asset.imageKey);
-              proj.brollItems.push({...asset,query,spokenText:clipContext,startSec:start,endSec:end,clipIndex:index});
-              found++;
-            }
-          } catch(searchError) { console.warn('Topic-matched B-Roll search skipped:',searchError); }
+            const windowPart=windows[part];
+            const spokenPart=windowPart.items.map(item=>item.text||'').join(' ');
+            const context=spokenPart||(!clipTranscript.length?clipContext:'');
+            const query=brollSearchTerms(context);
+            if(!query) continue;
+            if(proj.brollItems.some(item=>item.clipIndex===index && item.query===query)) continue;
+            proj.brollStatus='Finding visual '+(part+1)+' of '+windows.length+' for clip '+(index+1)+': '+query;
+            setWorkflowStageProgress(proj,'broll',Math.min(94,80+Math.round(((index+(part+1)/windows.length)/Math.max(1,clips.length))*14)));
+            updateBrollStatus();
+            try {
+              const asset=await findFreeBrollImage(query,usedImageKeys);
+              if(!isCurrentRun()) return;
+              if(asset) {
+                if(asset.imageKey) usedImageKeys.add(asset.imageKey);
+                const relativeStart=Math.max(0,windowPart.from-start);
+                const relativeEnd=Math.min(clipDuration,Math.max(relativeStart+0.5,windowPart.to-start));
+                proj.brollItems.push({...asset,query,spokenText:context,startSec:start,endSec:end,clipIndex:index,clipOffsetStart:relativeStart,clipOffsetEnd:relativeEnd});
+                found++;
+              }
+            } catch(searchError) { console.warn('Topic-matched B-Roll search skipped:',searchError); }
+          }
         }
         if(!isCurrentRun()) return;
         proj.brollProcessing=false;
@@ -2702,18 +2719,15 @@
             }
             if (now - lastDrawAt >= frameInterval) {
               const elapsedForBroll = Math.max(0, sourceVideo.currentTime - sourceStartTime);
-              // Use the prepared image for this exported clip (or the first valid
-              // visual as a fallback). The old absolute-time check could miss the
-              // image completely when clip timestamps differed from the source time.
-              const preparedBroll = proj.isRealVideo && proj.brollEnabled
-                ? ((proj.brollItems || []).find(item => Number(item.clipIndex) === idx) || null)
-                : null;
-              // Keep B-Roll visible in sync with the export timeline: 15%-85%
-              // of each clip, scaled to the actual clip duration.
-              const brollWindowStart = duration * 0.15;
-              const brollWindowEnd = duration * 0.85;
-              const activeBrollImage = preparedBroll && elapsedForBroll >= brollWindowStart && elapsedForBroll < brollWindowEnd
-                ? preparedBroll : null;
+              // Pick the visual whose speech window matches the current clip time.
+              // Legacy single-image entries remain supported across the middle of a clip.
+              const clipBrollItems = proj.isRealVideo && proj.brollEnabled
+                ? (proj.brollItems || []).filter(item => Number(item.clipIndex) === idx)
+                : [];
+              const activeBrollImage = clipBrollItems.find(item =>
+                elapsedForBroll >= (Number.isFinite(Number(item.clipOffsetStart)) ? Number(item.clipOffsetStart) : duration*0.15) &&
+                elapsedForBroll < (Number.isFinite(Number(item.clipOffsetEnd)) ? Number(item.clipOffsetEnd) : duration*0.85)
+              ) || null;
               drawCover(sourceVideo);
               if (activeBrollImage) drawBrollImageOverlay(ctx, activeBrollImage, width, height);
               lastDrawAt = now;
