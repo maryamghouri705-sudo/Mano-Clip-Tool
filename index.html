@@ -1042,26 +1042,51 @@
         });
       };
 
+      let speechWorker = null;
       const transcribeAudio = (mono, sampleRate, duration, clipIndex) => new Promise((resolve, reject) => {
-        const worker = new Worker('./whisper-worker.js?v=5');
-        const timer = setTimeout(() => { worker.terminate(); reject(new Error('Speech analysis timed out for selected clip ' + (clipIndex + 1) + '.')); }, 5 * 60 * 1000);
-        worker.onmessage = event => {
-          const data = event.data || {};
-          if (data.type === 'progress') {
-            const local = Math.max(0, Math.min(100, Number(data.percent) || 0));
-            onProgress('Analysing speech in selected clip ' + (clipIndex + 1) + ' of ' + clips.length + '…', 35 + Math.round(((clipIndex + local / 100) / clips.length) * 43));
-          }
-          if (data.type === 'result') {
-            clearTimeout(timer); worker.terminate();
-            resolve((data.chunks || []).map(item => {
-              const stamp = Array.isArray(item.timestamp) ? item.timestamp : [0, duration];
-              return { ...item, timestamp: [Number(stamp[0] || 0), Number(stamp[1] || duration)] };
-            }));
-          }
-          if (data.type === 'error') { clearTimeout(timer); worker.terminate(); reject(new Error(data.message || 'Speech analysis failed.')); }
+        if (!speechWorker) {
+          speechWorker = new Worker('./whisper-worker.js?v=5');
+          speechWorker.onmessage = event => {
+            const data = event.data || {};
+            if (data.type === 'progress') {
+              const local = Math.max(0, Math.min(100, Number(data.percent) || 0));
+              const activeIndex = Number(speechWorker.activeClipIndex) || 0;
+              onProgress('Analysing speech in selected clip ' + (activeIndex + 1) + ' of ' + clips.length + '…', 35 + Math.round(((activeIndex + local / 100) / clips.length) * 43));
+            }
+            if (data.type === 'result' || data.type === 'error') {
+              const pending = speechWorker.pendingRequest;
+              if (!pending) return;
+              clearTimeout(pending.timer);
+              speechWorker.pendingRequest = null;
+              if (data.type === 'error') pending.reject(new Error(data.message || 'Speech analysis failed.'));
+              else pending.resolve(data.chunks || []);
+            }
+          };
+          speechWorker.onerror = event => {
+            const pending = speechWorker && speechWorker.pendingRequest;
+            if (!pending) return;
+            clearTimeout(pending.timer);
+            speechWorker.pendingRequest = null;
+            pending.reject(new Error(event.message || 'Free speech model could not start.'));
+          };
+        }
+        speechWorker.activeClipIndex = clipIndex;
+        speechWorker.pendingRequest = {
+          resolve: chunks => resolve(chunks.map(item => {
+            const stamp = Array.isArray(item.timestamp) ? item.timestamp : [0, duration];
+            return { ...item, timestamp: [Number(stamp[0] || 0), Number(stamp[1] || duration)] };
+          })),
+          reject,
+          timer: setTimeout(() => {
+            const pending = speechWorker && speechWorker.pendingRequest;
+            if (!pending) return;
+            speechWorker.pendingRequest = null;
+            try { speechWorker.terminate(); } catch (_) {}
+            speechWorker = null;
+            pending.reject(new Error('Speech analysis timed out for selected clip ' + (clipIndex + 1) + '.'));
+          }, 5 * 60 * 1000)
         };
-        worker.onerror = event => { clearTimeout(timer); worker.terminate(); reject(new Error(event.message || 'Free speech model could not start.')); };
-        worker.postMessage({ type: 'transcribe', audio: mono, sampleRate, duration }, [mono.buffer]);
+        speechWorker.postMessage({ type: 'transcribe', audio: mono, sampleRate, duration }, [mono.buffer]);
       });
 
       try {
@@ -1164,6 +1189,8 @@
         if (playbackTimer) clearInterval(playbackTimer);
         try { if (activeRecorder && activeRecorder.state !== 'inactive') activeRecorder.stop(); } catch (_) {}
         try { video.pause(); video.removeAttribute('src'); video.load(); } catch (_) {}
+        try { if (speechWorker) speechWorker.terminate(); } catch (_) {}
+        speechWorker = null;
         try { if (audioContext && audioContext.state !== 'closed') await audioContext.close(); } catch (_) {}
         proj.brollAudioContext = null;
       }
@@ -1231,10 +1258,14 @@
         // of guessing from the project title or repeating generic gaming pictures.
         const clips=Array.isArray(proj.clips)?proj.clips:[];
         if(!clips.length) throw new Error('No selected clips found. Run Start Clipping first.');
+        let highestBrollProgress = 8;
         const transcriptChunks=await transcribeProjectForBroll(proj,(message,pct)=>{
           if(!isCurrentRun()) return;
           proj.brollStatus=message;
-          setWorkflowStageProgress(proj,'broll',Math.min(78,Number(pct)||8));
+          // Different clip capture/transcription phases report local progress.
+          // Keep the visible overall progress monotonic across all selected clips.
+          highestBrollProgress = Math.max(highestBrollProgress, Math.min(94, Number(pct) || 0));
+          setWorkflowStageProgress(proj,'broll',highestBrollProgress);
           updateBrollStatus();
         });
         if(!isCurrentRun()) return;
