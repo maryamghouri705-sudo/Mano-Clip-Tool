@@ -1026,7 +1026,7 @@
           const wasmURL = await toBlobURL(coreBase + '/ffmpeg-core.wasm', 'application/wasm');
           // Serve the module-worker bootstrap from this GitHub Pages origin.
           // The bootstrap imports the official FFmpeg worker and its sibling modules from jsDelivr.
-          const classWorkerURL = new URL('./ffmpeg-worker-loader.js', document.baseURI).href;
+          const classWorkerURL = new URL('./ffmpeg-worker-loader.js?v=35', document.baseURI).href;
           await ffmpeg.load({coreURL, wasmURL, classWorkerURL});
           ffmpeg.on('progress', ({progress}) => {
             if (typeof brollFfmpegProgressHandler === 'function') {
