@@ -1530,26 +1530,14 @@
         w.stage=3; showToast('Editing confirmed ✓ Moving to B-Roll.');
       } else if(w.stage===3) {
         if (p.brollEnabled && p.brollProcessing) {
-          // Let Next recover a stalled B-Roll run instead of trapping the workflow.
-          // Invalidate the pending async run, switch the effect OFF, and skip this stage.
-          p.brollRunId = (Number(p.brollRunId) || 0) + 1;
-          p.brollEnabled = false;
-          p.brollProcessing = false;
-          p.brollItems = [];
-          p.brollStatus = 'B-Roll analysis stopped. Effect OFF; skipping this step.';
-          updateBrollStatus();
-          showToast('B-Roll stopped. Skipping to Rendering.');
-        }
-        if (p.brollEnabled && (!w.broll || !(p.brollItems || []).length)) {
-          showToast('B-Roll has not prepared matching visuals yet. Turn B-Roll OFF to skip, or turn it OFF and ON to retry.');
+          showToast('B-Roll is still preparing free visuals. Please wait until READY ✓ before pressing Next.', 8000);
           return;
         }
-        if (p.brollEnabled) {
-          if (!w.broll || !(p.brollItems || []).length) {
-            showToast('B-Roll visuals are not ready yet. Please wait for successful preparation.');
-            return;
-          }
-        } else {
+        if (p.brollEnabled && (!w.broll || !(p.brollItems || []).length)) {
+          showToast('B-Roll is not ready yet. Wait for READY ✓, or turn it OFF and ON to retry.', 9000);
+          return;
+        }
+        if (!p.brollEnabled) {
           // Only mark the B-Roll step complete when the user explicitly skips it.
           w.broll = true;
           w.progress.broll = 100;
