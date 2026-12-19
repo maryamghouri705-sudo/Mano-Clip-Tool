@@ -8,7 +8,20 @@ async function getTranscriber() {
       return pipeline(
         'automatic-speech-recognition',
         'onnx-community/whisper-tiny.en',
-        { dtype: 'q8' }
+        {
+          dtype: 'q8',
+          progress_callback: (progress) => {
+            const pct = Math.max(0, Math.min(30, Math.round(Number(progress?.progress) || 0) * 0.3));
+            const file = String(progress?.file || 'speech model').split('/').pop();
+            self.postMessage({
+              type: 'progress',
+              percent: pct,
+              detail: progress?.status === 'progress'
+                ? 'Downloading free speech model… ' + Math.round(Number(progress?.progress) || 0) + '%'
+                : 'Preparing free speech model… ' + file
+            });
+          }
+        }
       );
     })();
   }
