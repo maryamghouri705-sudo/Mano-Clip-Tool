@@ -1109,12 +1109,14 @@
           ? found + ' topic-matched free image(s) ready. Credits are included in the video.'
           : 'No clear spoken topic found. Same-video cutaways will be used instead.';
         updateBrollStatus();
+        updateWorkflowProgress();
         showToast(found ? 'B-Roll ready: ' + found + ' topic-matched visual(s) found.' : 'No clear speech topics found; using the existing cutaway effect.');
       } catch (error) {
         proj.brollProcessing = false;
         proj.brollStatus = 'Online topic search could not prepare: ' + (error.message || 'unknown error') + ' · using same-video cutaways.';
         updateBrollStatus();
-        showToast('B-Roll will use the existing same-video effect. ' + (error.message || ''), 10000);
+        updateWorkflowProgress();
+        showToast('B-Roll preparation finished with fallback. ' + (error.message || ''), 10000);
       }
     }
 
@@ -1246,7 +1248,7 @@
       ];
       help.textContent = messages[w.stage] || messages[0];
       next.textContent = w.stage === 4 ? (w.render ? '✓ Rendered' : 'Start Rendering ›') : 'Next: '+['Select Video','Viral Clips','Editing','B-Roll','Rendering'][w.stage+1]+' ›';
-      next.disabled = (w.stage===0 && !w.video) || (w.stage===1 && !w.clips) || (w.stage===4 && !!w.render) || (w.stage===4 && !!w.rendering);
+      next.disabled = (w.stage===0 && !w.video) || (w.stage===1 && !w.clips) || (w.stage===3 && !!proj.brollEnabled && !!proj.brollProcessing) || (w.stage===4 && !!w.render) || (w.stage===4 && !!w.rendering);
       next.classList.toggle('opacity-40',next.disabled); next.classList.toggle('cursor-not-allowed',next.disabled);
     }
 
@@ -1270,7 +1272,11 @@
       } else if(w.stage===2) {
         w.edit=true; w.stage=3; showToast('Editing confirmed ✓');
       } else if(w.stage===3) {
-        w.broll=true; w.stage=4; showToast(p.brollEnabled?'B-Roll selected ✓':'B-Roll skipped ✓');
+        if (p.brollEnabled && p.brollProcessing) {
+          showToast('Please wait. B-Roll visuals are still being prepared.');
+          return;
+        }
+        w.broll=true; w.stage=4; showToast(p.brollEnabled?'B-Roll ready ✓ Moving to Rendering.':'B-Roll skipped ✓ Moving to Rendering.');
       } else {
         if(w.render) return;
         showToast('Rendering started. Please wait for the download confirmation.');
