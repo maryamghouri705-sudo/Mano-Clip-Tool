@@ -7,7 +7,7 @@ async function getTranscriber() {
       const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
       return pipeline(
         'automatic-speech-recognition',
-        'onnx-community/whisper-tiny.en',
+        'onnx-community/whisper-tiny',
         {
           dtype: 'q8',
           progress_callback: (progress) => {
@@ -17,8 +17,8 @@ async function getTranscriber() {
               type: 'progress',
               percent: pct,
               detail: progress?.status === 'progress'
-                ? 'Downloading free speech model… ' + Math.round(Number(progress?.progress) || 0) + '%'
-                : 'Preparing free speech model… ' + file
+                ? 'Downloading free multilingual speech model… ' + Math.round(Number(progress?.progress) || 0) + '%'
+                : 'Preparing free multilingual speech model… ' + file
             });
           }
         }
