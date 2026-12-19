@@ -1168,6 +1168,20 @@
           }
         } catch(openverseError) { console.warn('Openverse search unavailable:',openverseError); }
       }
+      // Last-resort browser image loading: no API fetch, no API key, no JSON endpoint.
+      // These openly licensed Unsplash gaming/technology photos keep B-Roll usable
+      // when external search APIs are blocked by the network or browser.
+      const directFallbacks=[
+        {url:'https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=900&q=80',title:'Gaming esports setup'},
+        {url:'https://images.unsplash.com/photo-1593305841991-05c297ba4575?auto=format&fit=crop&w=900&q=80',title:'Gaming computer setup'},
+        {url:'https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=900&q=80',title:'Video game controller'}
+      ];
+      for(const item of directFallbacks) {
+        try {
+          const image=await loadImage(item.url);
+          if(image) return {image,title:item.title,license:'Unsplash License',artist:'Unsplash contributor',pageUrl:'https://unsplash.com/license'};
+        } catch(imageError) { console.warn('Direct free B-Roll image unavailable:',imageError); }
+      }
       return null;
     }
 
