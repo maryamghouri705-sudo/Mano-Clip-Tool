@@ -1007,64 +1007,76 @@
       return useful.slice(0,5).join(' ');
     }
 
+    // MP4/MOV/WebM are video containers, not audio files. decodeAudioData()
+    // cannot reliably read them directly. Use FFmpeg.wasm to extract real audio.
+    let brollFfmpegPromise = null;
+    let brollFfmpegProgressHandler = null;
+    async function getBrollFfmpeg(onProgress) {
+      if (!brollFfmpegPromise) {
+        brollFfmpegPromise = (async () => {
+          const { FFmpeg } = await import('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js');
+          const ffmpeg = new FFmpeg();
+          const coreBase = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd';
+          const toBlobURL = async (url, mime) => {
+            const response = await fetch(url);
+            if (!response.ok) throw new Error('Could not download the free video decoder (' + response.status + ').');
+            return URL.createObjectURL(new Blob([await response.arrayBuffer()], {type:mime}));
+          };
+          const coreURL = await toBlobURL(coreBase + '/ffmpeg-core.js', 'text/javascript');
+          const wasmURL = await toBlobURL(coreBase + '/ffmpeg-core.wasm', 'application/wasm');
+          await ffmpeg.load({coreURL, wasmURL});
+          ffmpeg.on('progress', ({progress}) => {
+            if (typeof brollFfmpegProgressHandler === 'function') {
+              brollFfmpegProgressHandler(Math.max(0, Math.min(1, Number(progress) || 0)));
+            }
+          });
+          return ffmpeg;
+        })().catch(error => { brollFfmpegPromise = null; throw error; });
+      }
+      brollFfmpegProgressHandler = ratio => onProgress('Extracting audio from video…', 5 + Math.round(ratio * 25));
+      return brollFfmpegPromise;
+    }
+
     async function transcribeProjectForBroll(proj, onProgress) {
       if (!proj.sourceFile && !proj.videoUrl) throw new Error('Source video is missing. Please upload the video again.');
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) throw new Error('This browser does not support audio analysis.');
-      onProgress('Preparing video audio…', 5);
-      const audioContext = new AudioContextClass();
-      let decoded;
-      try {
-        let bytes;
-        try {
-          // Read the original File first; if Chrome has revoked its file reference,
-          // read the still-live upload Blob through its object URL instead.
-          if (proj.sourceFile) bytes = await proj.sourceFile.arrayBuffer();
-        } catch (fileReadError) {
-          bytes = null;
-        }
-        if (!bytes && proj.videoUrl) {
-          const response = await fetch(proj.videoUrl);
-          if (!response.ok) throw new Error('The uploaded video is no longer readable. Please upload it again.');
-          bytes = await response.arrayBuffer();
-        }
-        if (!bytes) throw new Error('The uploaded video could not be read. Please upload it again.');
-        onProgress('Reading audio track…', 8);
-        decoded = await audioContext.decodeAudioData(bytes.slice(0));
-      } catch (audioError) {
-        const detail = audioError?.message || 'Unknown audio read error';
-        throw new Error('Could not read the video audio track (' + detail + '). Try re-uploading the video as MP4 with H.264 video and AAC audio.');
-      } finally {
-        if (audioContext.state !== 'closed') await audioContext.close();
+      onProgress('Loading free browser video decoder…', 2);
+      const ffmpeg = await getBrollFfmpeg(onProgress);
+      let inputBytes;
+      if (proj.sourceFile) {
+        inputBytes = new Uint8Array(await proj.sourceFile.arrayBuffer());
+      } else {
+        const response = await fetch(proj.videoUrl);
+        if (!response.ok) throw new Error('The uploaded video is no longer readable. Please upload it again.');
+        inputBytes = new Uint8Array(await response.arrayBuffer());
       }
+      const extension = String(proj.sourceFile?.name || '').match(/\.(mp4|m4v|mov|webm|ogv|ogg)$/i)?.[1]?.toLowerCase() || 'mp4';
+      const inputName = 'broll-source.' + extension;
+      const outputName = 'broll-audio.f32';
+      try { await ffmpeg.deleteFile(inputName); } catch (_) {}
+      try { await ffmpeg.deleteFile(outputName); } catch (_) {}
+      onProgress('Reading uploaded video and extracting its audio…', 6);
+      await ffmpeg.writeFile(inputName, inputBytes);
+      const exitCode = await ffmpeg.exec(['-i', inputName, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', outputName]);
+      if (exitCode !== 0) throw new Error('The video decoder could not extract an audio track. Please use a video with audible sound.');
+      const audioData = await ffmpeg.readFile(outputName);
       const sampleRate = 16000;
-      const sourceRate = decoded.sampleRate;
-      const outputLength = Math.floor(decoded.length * sampleRate / sourceRate);
-      if (!outputLength) throw new Error('No audio track was found in this video.');
-      const mono = new Float32Array(outputLength);
-      const channels = Array.from({length: decoded.numberOfChannels}, (_,i)=>decoded.getChannelData(i));
-      for (let i=0;i<outputLength;i++) {
-        const sourceIndex = i * sourceRate / sampleRate;
-        const left = Math.floor(sourceIndex), mix = sourceIndex-left;
-        let value = 0;
-        for (const channel of channels) {
-          const a = channel[left] || 0, b = channel[Math.min(left+1, channel.length-1)] || 0;
-          value += a + (b-a)*mix;
-        }
-        mono[i] = value / Math.max(1, channels.length);
-      }
-      onProgress('Listening for spoken topics… first use downloads a small speech model.');
+      if (!audioData || !audioData.length || audioData.length < 4) throw new Error('No usable audio track was found in this video.');
+      const mono = new Float32Array(audioData.buffer, audioData.byteOffset, Math.floor(audioData.byteLength / 4)).slice();
+      try { await ffmpeg.deleteFile(inputName); } catch (_) {}
+      try { await ffmpeg.deleteFile(outputName); } catch (_) {}
+      const duration = mono.length / sampleRate;
+      onProgress('Audio extracted. Listening for spoken topics…', 34);
       const worker = new Worker('./whisper-worker.js?v=2');
       return await new Promise((resolve,reject)=>{
         const timer = setTimeout(()=>{worker.terminate();reject(new Error('Speech analysis took too long. Try a shorter video.'));}, 12*60*1000);
         worker.onmessage = event => {
           const data = event.data || {};
-          if (data.type === 'progress') onProgress(data.detail || data.title || 'Analysing speech…', data.percent);
+          if (data.type === 'progress') onProgress(data.detail || data.title || 'Analysing speech…', 35 + Math.round(Math.max(0, Math.min(100, Number(data.percent) || 0)) * 0.45));
           if (data.type === 'result') { clearTimeout(timer); worker.terminate(); resolve(data.chunks || []); }
           if (data.type === 'error') { clearTimeout(timer); worker.terminate(); reject(new Error(data.message || 'Speech analysis failed.')); }
         };
         worker.onerror = event => { clearTimeout(timer); worker.terminate(); reject(new Error(event.message || 'Speech model could not start.')); };
-        worker.postMessage({type:'transcribe',audio:mono,sampleRate,duration:decoded.duration},[mono.buffer]);
+        worker.postMessage({type:'transcribe',audio:mono,sampleRate,duration},[mono.buffer]);
       });
     }
 
@@ -1114,8 +1126,8 @@
           if (!isCurrentRun()) return;
           proj.brollStatus = message;
           const percent = Number.isFinite(Number(workerPercent))
-            ? 10 + Math.round(Math.max(0, Math.min(100, Number(workerPercent))) * 0.48)
-            : Math.min(58, Math.max(10, Number(proj.workflow?.progress?.broll) || 0) + 2);
+            ? Math.max(5, Math.min(80, Number(workerPercent)))
+            : Math.min(80, Math.max(10, Number(proj.workflow?.progress?.broll) || 0) + 2);
           setWorkflowStageProgress(proj, 'broll', percent);
           updateBrollStatus();
         });
