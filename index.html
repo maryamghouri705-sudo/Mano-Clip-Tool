@@ -1024,9 +1024,9 @@
           };
           const coreURL = await toBlobURL(coreBase + '/ffmpeg-core.js', 'text/javascript');
           const wasmURL = await toBlobURL(coreBase + '/ffmpeg-core.wasm', 'application/wasm');
-          // GitHub Pages is cross-origin to jsDelivr. FFmpeg's helper worker
-          // must also be served from a same-origin blob URL, not loaded directly.
-          const classWorkerURL = await toBlobURL('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/worker.js', 'text/javascript');
+          // Serve the module-worker bootstrap from this GitHub Pages origin.
+          // The bootstrap imports the official FFmpeg worker and its sibling modules from jsDelivr.
+          const classWorkerURL = new URL('./ffmpeg-worker-loader.js', document.baseURI).href;
           await ffmpeg.load({coreURL, wasmURL, classWorkerURL});
           ffmpeg.on('progress', ({progress}) => {
             if (typeof brollFfmpegProgressHandler === 'function') {
