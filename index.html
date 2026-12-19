@@ -1011,123 +1011,152 @@
     // desktop software, or local server is required.
     async function transcribeProjectForBroll(proj, onProgress) {
       if (!proj.sourceFile && !proj.videoUrl) throw new Error('Source video is missing. Please upload the video again.');
+      const clips = Array.isArray(proj.clips) ? proj.clips : [];
+      if (!clips.length) throw new Error('No selected clips found. Run Start Clipping first.');
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextClass || !window.MediaRecorder) {
         throw new Error('This browser does not support free browser audio capture. Please use the latest Chrome or Edge.');
       }
 
-      onProgress('Preparing free browser audio capture…', 3);
+      onProgress('Preparing speech analysis for selected clips only…', 3);
       const video = document.createElement('video');
       video.preload = 'auto';
       video.playsInline = true;
-      // Start muted so Chrome permits background analysis playback without
-      // requiring a second manual click. The audio is captured only through
-      // Web Audio into an in-memory recorder, never sent to speakers.
       video.muted = true;
       video.volume = 1;
       video.src = proj.videoUrl;
       let audioContext = proj.brollAudioContext || null;
       let mediaSource = null;
       let audioDestination = null;
-      let recorder = null;
+      let activeRecorder = null;
       let playbackTimer = null;
-      let settled = false;
-      const recordedChunks = [];
+      const allChunks = [];
+
+      const waitForSeek = async (seconds) => {
+        if (Math.abs(video.currentTime - seconds) < 0.08 && !video.seeking) return;
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error('Could not seek to a selected clip in the source video.')), 15000);
+          const done = () => { clearTimeout(timer); resolve(); };
+          video.addEventListener('seeked', done, { once: true });
+          video.currentTime = Math.min(seconds, Math.max(0, video.duration - 0.1));
+        });
+      };
+
+      const transcribeAudio = (mono, sampleRate, duration, clipIndex) => new Promise((resolve, reject) => {
+        const worker = new Worker('./whisper-worker.js?v=5');
+        const timer = setTimeout(() => { worker.terminate(); reject(new Error('Speech analysis timed out for selected clip ' + (clipIndex + 1) + '.')); }, 5 * 60 * 1000);
+        worker.onmessage = event => {
+          const data = event.data || {};
+          if (data.type === 'progress') {
+            const local = Math.max(0, Math.min(100, Number(data.percent) || 0));
+            onProgress('Analysing speech in selected clip ' + (clipIndex + 1) + ' of ' + clips.length + '…', 35 + Math.round(((clipIndex + local / 100) / clips.length) * 43));
+          }
+          if (data.type === 'result') {
+            clearTimeout(timer); worker.terminate();
+            resolve((data.chunks || []).map(item => {
+              const stamp = Array.isArray(item.timestamp) ? item.timestamp : [0, duration];
+              return { ...item, timestamp: [Number(stamp[0] || 0), Number(stamp[1] || duration)] };
+            }));
+          }
+          if (data.type === 'error') { clearTimeout(timer); worker.terminate(); reject(new Error(data.message || 'Speech analysis failed.')); }
+        };
+        worker.onerror = event => { clearTimeout(timer); worker.terminate(); reject(new Error(event.message || 'Free speech model could not start.')); };
+        worker.postMessage({ type: 'transcribe', audio: mono, sampleRate, duration }, [mono.buffer]);
+      });
 
       try {
         await new Promise((resolve, reject) => {
-          const timer = setTimeout(() => reject(new Error('Video loading timed out. Please try a shorter MP4 or WebM video.')), 30000);
+          const timer = setTimeout(() => reject(new Error('Video loading timed out. Please try again.')), 30000);
           video.onloadedmetadata = () => { clearTimeout(timer); resolve(); };
           video.onerror = () => { clearTimeout(timer); reject(new Error('The uploaded video could not be opened for B-Roll audio analysis.')); };
           if (video.readyState >= 1 && Number.isFinite(video.duration)) { clearTimeout(timer); resolve(); }
           else video.load();
         });
-        const duration = Number(video.duration);
-        if (!Number.isFinite(duration) || duration <= 0) throw new Error('The uploaded video has no readable duration.');
-        if (duration > 900) throw new Error('For browser memory safety, B-Roll speech analysis currently supports videos up to 15 minutes. You can still turn B-Roll OFF and continue.');
-        onProgress('Connecting video audio privately inside Chrome…', 5);
-
-        // Resume the context in the original ON-button gesture when available.
+        const sourceDuration = Number(video.duration);
+        if (!Number.isFinite(sourceDuration) || sourceDuration <= 0) throw new Error('The uploaded video has no readable duration.');
+        onProgress('Connecting audio privately inside Chrome…', 5);
         if (!audioContext || audioContext.state === 'closed') audioContext = new AudioContextClass();
         if (audioContext.state !== 'running') await audioContext.resume();
         mediaSource = audioContext.createMediaElementSource(video);
         audioDestination = audioContext.createMediaStreamDestination();
-        // Route only into an in-memory stream; never to speakers.
         mediaSource.connect(audioDestination);
+        if (!audioDestination.stream.getAudioTracks().length) throw new Error('No audio track was found in this video.');
 
-        const audioTracks = audioDestination.stream.getAudioTracks();
-        if (!audioTracks.length) throw new Error('No audio track was found in this video.');
-        const mimeType = ['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus']
-          .find(type => MediaRecorder.isTypeSupported(type)) || '';
-        recorder = new MediaRecorder(audioDestination.stream, mimeType ? { mimeType } : undefined);
-        const recording = new Promise((resolve, reject) => {
-          recorder.ondataavailable = event => { if (event.data && event.data.size) recordedChunks.push(event.data); };
-          recorder.onerror = () => reject(new Error('Browser audio recording failed. Please retry in Chrome.'));
-          recorder.onstop = () => resolve(new Blob(recordedChunks, { type: recorder.mimeType || 'audio/webm' }));
-        });
-
-        onProgress('Capturing original video audio (no sound will play)…', 8);
-        recorder.start(1000);
-        try {
-          await video.play();
-          // Once muted autoplay has started, unmute the media element. Its
-          // MediaElementAudioSourceNode is connected only to MediaRecorder,
-          // so the captured audio is not played through the computer speakers.
-          video.muted = false;
-        } catch (playError) {
-          throw new Error('Chrome could not start silent background analysis. Reload the page and try B-Roll again.');
+        for (let index = 0; index < clips.length; index++) {
+          const clip = clips[index];
+          const clipStart = Math.max(0, Number(clip.startSec) || 0);
+          const fallbackLength = parseFloat(String(clip.duration || '30').split(':').pop()) || 30;
+          const clipEnd = Math.min(sourceDuration, Math.max(clipStart + 1, Number(clip.endSec) || (clipStart + fallbackLength)));
+          if (clipStart >= sourceDuration || clipEnd <= clipStart) continue;
+          if (clipEnd - clipStart > 300) throw new Error('A selected clip is longer than 5 minutes. Please shorten that clip and retry B-Roll.');
+          onProgress('Capturing audio for selected clip ' + (index + 1) + ' of ' + clips.length + '…', 8 + Math.round((index / clips.length) * 24));
+          video.pause();
+          await waitForSeek(clipStart);
+          const recordedChunks = [];
+          const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find(type => MediaRecorder.isTypeSupported(type)) || '';
+          const recorder = new MediaRecorder(audioDestination.stream, mimeType ? { mimeType } : undefined);
+          activeRecorder = recorder;
+          const recording = new Promise((resolve, reject) => {
+            recorder.ondataavailable = event => { if (event.data && event.data.size) recordedChunks.push(event.data); };
+            recorder.onerror = () => reject(new Error('Audio recording failed for selected clip ' + (index + 1) + '.'));
+            recorder.onstop = () => resolve(new Blob(recordedChunks, { type: recorder.mimeType || 'audio/webm' }));
+          });
+          recorder.start(500);
+          try {
+            await video.play();
+            video.muted = false;
+          } catch (_) {
+            throw new Error('Chrome could not start background audio analysis. Reload the page and try B-Roll again.');
+          }
+          await new Promise((resolve, reject) => {
+            const timeout = setTimeout(() => reject(new Error('Audio capture timed out for selected clip ' + (index + 1) + '.')), Math.max(45000, (clipEnd - clipStart) * 1000 + 20000));
+            const check = () => {
+              const elapsed = Math.max(0, video.currentTime - clipStart);
+              onProgress('Reading selected clip ' + (index + 1) + ' of ' + clips.length + '… ' + Math.floor(Math.min(elapsed, clipEnd - clipStart)) + 's / ' + Math.floor(clipEnd - clipStart) + 's', 8 + Math.round(((index + elapsed / Math.max(1, clipEnd - clipStart)) / clips.length) * 24));
+              if (video.currentTime >= clipEnd - 0.08 || video.ended) { clearTimeout(timeout); resolve(); }
+            };
+            playbackTimer = setInterval(check, 250);
+            video.addEventListener('timeupdate', check);
+            const cleanup = () => { video.removeEventListener('timeupdate', check); if (playbackTimer) { clearInterval(playbackTimer); playbackTimer = null; } };
+            const finish = () => { cleanup(); resolve(); };
+            const fail = () => { cleanup(); reject(new Error('Video playback stopped during selected clip audio capture.')); };
+            video.addEventListener('ended', finish, { once: true });
+            video.addEventListener('error', fail, { once: true });
+            check();
+          });
+          video.pause();
+          if (playbackTimer) { clearInterval(playbackTimer); playbackTimer = null; }
+          if (recorder.state !== 'inactive') recorder.stop();
+          const audioBlob = await recording;
+          if (!audioBlob || !audioBlob.size) throw new Error('No audio was captured for selected clip ' + (index + 1) + '.');
+          onProgress('Converting selected clip audio…', 34);
+          const audioBuffer = await audioContext.decodeAudioData(await audioBlob.arrayBuffer());
+          const input = audioBuffer.getChannelData(0);
+          const targetRate = 16000;
+          const outputLength = Math.floor(input.length * targetRate / audioBuffer.sampleRate);
+          if (!outputLength) continue;
+          const mono = new Float32Array(outputLength);
+          const ratio = audioBuffer.sampleRate / targetRate;
+          for (let i = 0; i < outputLength; i++) {
+            const position = i * ratio;
+            const left = Math.floor(position);
+            const fraction = position - left;
+            const a = input[Math.min(left, input.length - 1)] || 0;
+            const b = input[Math.min(left + 1, input.length - 1)] || 0;
+            mono[i] = a + (b - a) * fraction;
+          }
+          const chunks = await transcribeAudio(mono, targetRate, clipEnd - clipStart, index);
+          for (const item of chunks) {
+            const stamp = Array.isArray(item.timestamp) ? item.timestamp : [0, clipEnd - clipStart];
+            allChunks.push({ ...item, timestamp: [clipStart + Number(stamp[0] || 0), clipStart + Number(stamp[1] || 0)] });
+          }
         }
-        await new Promise((resolve, reject) => {
-          const timer = setTimeout(() => reject(new Error('Audio capture timed out. Please try a shorter video.')), Math.max(60000, duration * 1000 + 30000));
-          const update = () => {
-            if (settled) return;
-            const pct = Math.min(29, 8 + Math.floor((video.currentTime / duration) * 21));
-            onProgress('Capturing video audio… ' + Math.floor(video.currentTime) + 's / ' + Math.floor(duration) + 's', pct);
-          };
-          playbackTimer = setInterval(update, 1000);
-          video.onended = () => { clearTimeout(timer); resolve(); };
-          video.onerror = () => { clearTimeout(timer); reject(new Error('Video playback stopped before audio capture finished.')); };
-          if (video.ended || video.currentTime >= duration - 0.1) { clearTimeout(timer); resolve(); }
-        });
-        video.pause();
-        if (playbackTimer) { clearInterval(playbackTimer); playbackTimer = null; }
-        if (recorder.state !== 'inactive') recorder.stop();
-        const audioBlob = await recording;
-        if (!audioBlob || !audioBlob.size) throw new Error('No usable audio was captured. Check that the uploaded video contains sound.');
-        onProgress('Converting captured audio for free speech recognition…', 31);
-
-        const audioBuffer = await audioContext.decodeAudioData(await audioBlob.arrayBuffer());
-        const input = audioBuffer.getChannelData(0);
-        const targetRate = 16000;
-        const outputLength = Math.floor(input.length * targetRate / audioBuffer.sampleRate);
-        if (!outputLength) throw new Error('The captured audio is too short to analyse.');
-        const mono = new Float32Array(outputLength);
-        const ratio = audioBuffer.sampleRate / targetRate;
-        for (let i = 0; i < outputLength; i++) {
-          const position = i * ratio;
-          const left = Math.floor(position);
-          const fraction = position - left;
-          const a = input[Math.min(left, input.length - 1)] || 0;
-          const b = input[Math.min(left + 1, input.length - 1)] || 0;
-          mono[i] = a + (b - a) * fraction;
-        }
-        onProgress('Audio ready. Loading free multilingual speech model…', 34);
-        const worker = new Worker('./whisper-worker.js?v=4');
-        return await new Promise((resolve,reject)=>{
-          const timer = setTimeout(()=>{worker.terminate();reject(new Error('Speech analysis took too long. Try a shorter video.'));}, 12*60*1000);
-          worker.onmessage = event => {
-            const data = event.data || {};
-            if (data.type === 'progress') onProgress(data.detail || 'Analysing speech…', 35 + Math.round(Math.max(0, Math.min(100, Number(data.percent) || 0)) * 0.45));
-            if (data.type === 'result') { clearTimeout(timer); worker.terminate(); resolve(data.chunks || []); }
-            if (data.type === 'error') { clearTimeout(timer); worker.terminate(); reject(new Error(data.message || 'Speech analysis failed.')); }
-          };
-          worker.onerror = event => { clearTimeout(timer); worker.terminate(); reject(new Error(event.message || 'Free speech model could not start.')); };
-          worker.postMessage({type:'transcribe',audio:mono,sampleRate:targetRate,duration},[mono.buffer]);
-        });
+        onProgress('Selected clip speech identified. Finding separate topic visuals…', 80);
+        if (!allChunks.length) throw new Error('No speech was detected in the selected clips. Check that they contain clear audio.');
+        return allChunks;
       } finally {
-        settled = true;
         if (playbackTimer) clearInterval(playbackTimer);
-        try { if (recorder && recorder.state !== 'inactive') recorder.stop(); } catch (_) {}
+        try { if (activeRecorder && activeRecorder.state !== 'inactive') activeRecorder.stop(); } catch (_) {}
         try { video.pause(); video.removeAttribute('src'); video.load(); } catch (_) {}
         try { if (audioContext && audioContext.state !== 'closed') await audioContext.close(); } catch (_) {}
         proj.brollAudioContext = null;
@@ -2625,7 +2654,7 @@
               // visual as a fallback). The old absolute-time check could miss the
               // image completely when clip timestamps differed from the source time.
               const preparedBroll = proj.isRealVideo && proj.brollEnabled
-                ? ((proj.brollItems || []).find(item => Number(item.clipIndex) === idx) || (proj.brollItems || [])[0] || null)
+                ? ((proj.brollItems || []).find(item => Number(item.clipIndex) === idx) || null)
                 : null;
               // Keep B-Roll visible in sync with the export timeline: 15%-85%
               // of each clip, scaled to the actual clip duration.
