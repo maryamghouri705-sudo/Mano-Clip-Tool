@@ -353,7 +353,7 @@
                         <div class="flex items-center justify-between text-[10px] font-bold text-slate-300"><span id="brollProgressLabel">B-ROLL PREPARING</span><span id="brollProgressPercent">0%</span></div>
                         <div class="h-2 w-full rounded-full bg-slate-700 overflow-hidden"><div id="brollProgressFill" class="h-full rounded-full bg-amber-400 transition-all duration-300" style="width:0%"></div></div>
                       </div>
-                      <p class="text-[10px] text-slate-400">Uses spoken English topics and free Wikimedia images. Original audio stays unchanged.</p>
+                      <p class="text-[10px] text-slate-400">Free visuals are added to exported clips. Original video audio is kept once, without a second playback.</p>
                     </div>
         </div>
 
@@ -1133,6 +1133,7 @@
       const loadImage=async(url)=>{
         if(!url) return null;
         const image=new Image();
+        image.crossOrigin='anonymous';
         const loaded=await new Promise(resolve=>{
           const timer=setTimeout(()=>resolve(false),12000);
           image.onload=()=>{clearTimeout(timer);resolve(!!image.naturalWidth);};
@@ -1242,7 +1243,7 @@
         const workflow=ensureWorkflowState(proj);
         if(found>0) {
           proj.brollError=false; proj.brollNoTopics=false;
-          proj.brollStatus=found+' free visual(s) ready. Matched directly from your selected clip/game context. Wikimedia credits are included.';
+          proj.brollStatus=found+' free visual(s) loaded and ready to be placed on exported clips. Preview playback is unchanged.';
           workflow.broll=true; workflow.progress.broll=100; setWorkflowStageProgress(proj,'broll',100);
           if(workflow.stage===3) workflow.stage=4;
           showToast('B-Roll READY ✓ '+found+' free visual(s) prepared.');
@@ -1309,17 +1310,8 @@
       workflow.render = false;
       workflow.renderError = false;
       if (p.brollEnabled) {
-        // Unlock Web Audio directly from the user's ON-button gesture so Chrome
-        // can analyse the video's audio later without playing it through speakers.
-        try {
-          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-          if (AudioContextClass) {
-            p.brollAudioContext = new AudioContextClass();
-            p.brollAudioContext.resume().catch(() => {});
-          }
-        } catch (audioInitError) {
-          console.warn('Browser audio context could not be prepared:', audioInitError);
-        }
+        // B-Roll now uses the selected clips' existing context and image assets.
+        // Do not create a second Web Audio context here; it is not needed.
         p.brollItems = [];
         p.brollError = false;
         p.brollNoTopics = false;
@@ -2368,6 +2360,15 @@
       if (!proj) return false;
       const clip = proj.clips[idx] || proj.clips[0];
       const previewVideo = document.getElementById('realVideoElement');
+      // The studio preview and export use separate video elements. Pause the preview
+      // during export so the same source audio is never heard twice.
+      const previewWasPlaying = !!(proj.isRealVideo && previewVideo && !previewVideo.paused);
+      const previewResumeTime = previewVideo?.currentTime || 0;
+      if (previewWasPlaying) {
+        previewVideo.pause();
+        state.isPlaying = false;
+        updatePlaybackIcons();
+      }
       const quality = proj.editSettings?.quality || document.getElementById('qualitySelect')?.value || '1080p';
       const ratio = proj.editSettings?.ratio || document.getElementById('aspectRatioSelect')?.value || '9:16';
       const dimensions = {
@@ -2429,6 +2430,18 @@
           brollVideos.forEach(v=>{try{v.pause();v.removeAttribute("src");v.load();}catch(_){}});
           sourceVideo.removeAttribute('src');
           sourceVideo.load();
+          // Restore the user's preview position, but only resume if it was playing
+          // before export began. This avoids two simultaneous audio sources.
+          if (previewVideo && proj.isRealVideo) {
+            try {
+              previewVideo.currentTime = Math.min(previewResumeTime, Math.max(0, (previewVideo.duration || previewResumeTime) - 0.05));
+              if (previewWasPlaying) {
+                previewVideo.muted = audioEngine.isMuted;
+                previewVideo.volume = audioEngine.volume;
+                previewVideo.play().then(() => { state.isPlaying = true; updatePlaybackIcons(); }).catch(() => {});
+              }
+            } catch (_) {}
+          }
           if (success) {
             updateShortDownloadUI(idx, { status: 'done', phase: 'Downloaded successfully', percent: 100, elapsed: dlDuration || estimatedDuration, duration: dlDuration || estimatedDuration });
           } else {
@@ -2603,14 +2616,15 @@
             }
             if (now - lastDrawAt >= frameInterval) {
               const elapsedForBroll = Math.max(0, sourceVideo.currentTime - sourceStartTime);
-              const activeBrollImage = proj.isRealVideo && proj.brollEnabled
-                ? (proj.brollItems || []).find(item => sourceVideo.currentTime >= item.startSec && sourceVideo.currentTime <= item.endSec)
+              // Use the prepared image for this exported clip (or the first valid
+              // visual as a fallback). The old absolute-time check could miss the
+              // image completely when clip timestamps differed from the source time.
+              const preparedBroll = proj.isRealVideo && proj.brollEnabled
+                ? ((proj.brollItems || []).find(item => Number(item.clipIndex) === idx) || (proj.brollItems || [])[0] || null)
                 : null;
-              const showBroll = proj.isRealVideo && proj.brollEnabled && (proj.brollItems || []).length > 0 && !activeBrollImage && (elapsedForBroll % 15) >= 6 && (elapsedForBroll % 15) < 9;
-              const cutaway = brollVideos[0];
-              if (showBroll && cutaway?.readyState >= 2) drawCover(cutaway, true);
-              else if (showBroll) drawCover(sourceVideo, true);
-              else drawCover(sourceVideo);
+              const activeBrollImage = preparedBroll && elapsedForBroll >= 1 && elapsedForBroll < 9
+                ? preparedBroll : null;
+              drawCover(sourceVideo);
               if (activeBrollImage) drawBrollImageOverlay(ctx, activeBrollImage, width, height);
               lastDrawAt = now;
               const elapsed = proj.isRealVideo
