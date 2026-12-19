@@ -1128,142 +1128,98 @@
     }
 
     async function findFreeBrollImage(query) {
-      const params = new URLSearchParams({
-        action:'query', generator:'search', gsrsearch: query + ' filetype:bitmap',
-        gsrnamespace:'6', gsrlimit:'8', prop:'imageinfo',
-        iiprop:'url|extmetadata', iiurlwidth:'720', iiextmetadatafilter:'LicenseShortName|Artist|Attribution',
-        format:'json', origin:'*'
-      });
-      const response = await fetch('https://commons.wikimedia.org/w/api.php?' + params.toString());
-      if (!response.ok) throw new Error('Free image search is temporarily unavailable.');
-      const data = await response.json();
-      const pages = Object.values(data.query?.pages || {});
-      for (const page of pages) {
-        const info = page.imageinfo?.[0];
-        if (!info?.thumburl) continue;
-        const image = new Image();
-        image.crossOrigin = 'anonymous';
-        const loaded = await new Promise(resolve=>{
-          const timer=setTimeout(()=>resolve(false),10000);
-          image.onload=()=>{clearTimeout(timer);resolve(true);};
-          image.onerror=()=>{clearTimeout(timer);resolve(false);};
-          image.src=info.thumburl;
-        });
-        if (!loaded) continue;
-        const meta = info.extmetadata || {};
-        const license = brollPlainText(meta.LicenseShortName?.value || 'Free Commons license');
-        const artist = brollPlainText(meta.Artist?.value || meta.Attribution?.value || 'Wikimedia Commons contributor');
-        return {image,title:brollPlainText(page.title?.replace(/^File:/,'')),license,artist,pageUrl:info.descriptionurl};
+      const candidates = [...new Set([String(query||'').trim(),String(query||'').trim()+' video game','video game gameplay','gaming keyboard controller','computer gaming setup'].filter(Boolean))];
+      for (const searchQuery of candidates) {
+        const params = new URLSearchParams({action:'query',generator:'search',gsrsearch:searchQuery+' filetype:bitmap',gsrnamespace:'6',gsrlimit:'10',prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'720',iiextmetadatafilter:'LicenseShortName|Artist|Attribution',format:'json',origin:'*'});
+        const response = await fetch('https://commons.wikimedia.org/w/api.php?'+params.toString());
+        if (!response.ok) continue;
+        const data = await response.json();
+        for (const page of Object.values(data.query?.pages||{})) {
+          const info=page.imageinfo?.[0]; if(!info?.thumburl) continue;
+          const image=new Image(); image.crossOrigin='anonymous';
+          const loaded=await new Promise(resolve=>{const timer=setTimeout(()=>resolve(false),10000);image.onload=()=>{clearTimeout(timer);resolve(true);};image.onerror=()=>{clearTimeout(timer);resolve(false);};image.src=info.thumburl;});
+          if(!loaded) continue;
+          const meta=info.extmetadata||{};
+          return {image,title:brollPlainText(page.title?.replace(/^File:/,'')),license:brollPlainText(meta.LicenseShortName?.value||'Free Commons license'),artist:brollPlainText(meta.Artist?.value||meta.Attribution?.value||'Wikimedia Commons contributor'),pageUrl:info.descriptionurl};
+        }
       }
       return null;
     }
 
     async function prepareProjectBroll(proj, runId = proj.brollRunId) {
-      const isCurrentRun = () => proj.brollEnabled && proj.brollRunId === runId;
-      if (!isCurrentRun()) return;
-      proj.brollProcessing = true;
-      proj.brollError = false;
-      proj.brollNoTopics = false;
-      setWorkflowStageProgress(proj, 'broll', 5);
-      proj.brollStatus = 'Preparing speech-matched B-Roll…';
-      proj.brollItems = [];
-      updateBrollStatus();
+      const isCurrentRun=()=>proj.brollEnabled&&proj.brollRunId===runId;
+      if(!isCurrentRun()) return;
+      proj.brollProcessing=true; proj.brollError=false; proj.brollNoTopics=false;
+      setWorkflowStageProgress(proj,'broll',5);
+      proj.brollStatus='Preparing free B-Roll visuals…'; proj.brollItems=[]; updateBrollStatus();
       try {
-        const chunks = await transcribeProjectForBroll(proj, (message, workerPercent)=>{
-          if (!isCurrentRun()) return;
-          proj.brollStatus = message;
-          const percent = Number.isFinite(Number(workerPercent))
-            ? Math.max(5, Math.min(80, Number(workerPercent)))
-            : Math.min(80, Math.max(10, Number(proj.workflow?.progress?.broll) || 0) + 2);
-          setWorkflowStageProgress(proj, 'broll', percent);
-          updateBrollStatus();
+        const chunks=await transcribeProjectForBroll(proj,(message,workerPercent)=>{
+          if(!isCurrentRun()) return;
+          proj.brollStatus=message;
+          const percent=Number.isFinite(Number(workerPercent))?Math.max(5,Math.min(80,Number(workerPercent))):Math.min(80,Math.max(10,Number(proj.workflow?.progress?.broll)||0)+2);
+          setWorkflowStageProgress(proj,'broll',percent); updateBrollStatus();
         });
-        if (!isCurrentRun()) return;
-        proj.brollTranscript = chunks;
-        if (!chunks.length) throw new Error('No English speech with usable timestamps was detected. B-Roll needs spoken topics.');
-        const clips = Array.isArray(proj.clips) ? proj.clips : [];
-        let found = 0;
-        const searched = new Set();
-        for (let index=0; index<clips.length; index++) {
-          const clip = clips[index];
-          const start = Math.max(0, Number(clip.startSec) || 0);
-          const end = Math.min(Number(proj.durationSeconds) || Infinity,
-            Number(clip.endSec) || (start + (parseFloat(String(clip.duration || '30').split(':').pop()) || 30)));
-          const speech = chunks.filter(part=>{
-            const stamp = Array.isArray(part.timestamp) ? part.timestamp : [0,0];
-            return Number(stamp[1]) > start && Number(stamp[0]) < end && String(part.text || '').trim();
-          });
-          if (!speech.length) continue;
-
-          // Build separate 8-second topic windows so visuals change as the conversation changes.
-          const windowSize = 8;
-          const maxWindows = 3;
-          let clipVisuals = 0;
-          for (let windowStart=start; windowStart<end && clipVisuals<maxWindows; windowStart+=windowSize) {
-            if (!isCurrentRun()) return;
-            const windowEnd = Math.min(end, windowStart+windowSize);
-            const matching = speech.filter(part=>{
-              const stamp=Array.isArray(part.timestamp)?part.timestamp:[0,0];
-              return Number(stamp[1])>windowStart && Number(stamp[0])<windowEnd;
-            });
-            const spokenText = matching.map(part=>part.text || '').join(' ');
-            const captionText = (clip.lines || []).map(line=>(line.words || []).join(' ')).join(' ');
-            const query = brollSearchTerms(spokenText || captionText || '');
-            if (!query || searched.has(query.toLowerCase())) continue;
+        if(!isCurrentRun()) return;
+        proj.brollTranscript=chunks;
+        const clips=Array.isArray(proj.clips)?proj.clips:[];
+        const projectContext=[proj.subtitle,proj.title,proj.description,proj.category,proj.gameTitle,...clips.flatMap(clip=>[clip.hook,clip.title,clip.topic,...(clip.lines||[]).map(line=>Array.isArray(line.words)?line.words.join(' '):(line.text||''))])].filter(Boolean).join(' ');
+        const fallbackQuery=brollSearchTerms(projectContext)||'video game gameplay';
+        let found=0; const searched=new Set();
+        for(let index=0;index<clips.length;index++) {
+          if(!isCurrentRun()) return;
+          const clip=clips[index], start=Math.max(0,Number(clip.startSec)||0);
+          const end=Math.min(Number(proj.durationSeconds)||Infinity,Number(clip.endSec)||(start+(parseFloat(String(clip.duration||'30').split(':').pop())||30)));
+          const speech=chunks.filter(part=>{const stamp=Array.isArray(part.timestamp)?part.timestamp:[0,0];return Number(stamp[1])>start&&Number(stamp[0])<end&&String(part.text||'').trim();});
+          const captionText=(clip.lines||[]).map(line=>Array.isArray(line.words)?line.words.join(' '):(line.text||'')).join(' ');
+          const clipContext=[clip.hook,clip.title,clip.topic,captionText,proj.subtitle,proj.title].filter(Boolean).join(' ');
+          const hasSpeech=speech.length>0, windowSize=8, maxWindows=3; let clipVisuals=0;
+          const windows=hasSpeech?Array.from({length:Math.max(1,Math.ceil(Math.max(1,end-start)/windowSize))},(_,i)=>start+i*windowSize):[start];
+          for(const windowStart of windows) {
+            if(!isCurrentRun()) return;
+            if(clipVisuals>=maxWindows) break;
+            const windowEnd=Math.min(end,windowStart+(hasSpeech?windowSize:Math.max(8,end-start)));
+            const matching=speech.filter(part=>{const stamp=Array.isArray(part.timestamp)?part.timestamp:[0,0];return Number(stamp[1])>windowStart&&Number(stamp[0])<windowEnd;});
+            const spokenText=matching.map(part=>part.text||'').join(' ');
+            const query=brollSearchTerms(spokenText||clipContext)||fallbackQuery;
+            if(searched.has(query.toLowerCase())) continue;
             searched.add(query.toLowerCase());
-            proj.brollStatus = 'Matching spoken topic: ' + query;
-            setWorkflowStageProgress(proj, 'broll', Math.min(94, 60 + searched.size * 4));
-            updateBrollStatus();
+            proj.brollStatus=(hasSpeech?'Finding free visuals for: ':'No speech needed — finding gaming visuals: ')+query;
+            setWorkflowStageProgress(proj,'broll',Math.min(94,55+searched.size*5)); updateBrollStatus();
             try {
-              const asset = await findFreeBrollImage(query);
-              if (!isCurrentRun()) return;
-              if (!asset) continue;
-              const showStart = Math.max(start, windowStart);
-              const showEnd = Math.min(end, Math.max(windowEnd, showStart+3));
-              proj.brollItems.push({...asset,query,startSec:showStart,endSec:showEnd,clipIndex:index});
-              found++;
-              clipVisuals++;
-            } catch (searchError) {
-              console.warn('B-Roll topic image search skipped:',searchError);
-            }
+              const asset=await findFreeBrollImage(query); if(!isCurrentRun()) return; if(!asset) continue;
+              const showStart=Math.max(start,windowStart), showEnd=Math.min(end,Math.max(windowEnd,showStart+3));
+              proj.brollItems.push({...asset,query,startSec:showStart,endSec:showEnd,clipIndex:index}); found++; clipVisuals++;
+            } catch(searchError) { console.warn('B-Roll free image search skipped:',searchError); }
           }
-          setWorkflowStageProgress(proj, 'broll', Math.min(96, 60 + Math.round(((index+1)/Math.max(1,clips.length))*35)));
+          setWorkflowStageProgress(proj,'broll',Math.min(96,60+Math.round(((index+1)/Math.max(1,clips.length))*35)));
         }
-
-        if (!isCurrentRun()) return;
-        proj.brollProcessing = false;
-        const workflow = ensureWorkflowState(proj);
-        if (found > 0) {
-          proj.brollError = false;
-          proj.brollNoTopics = false;
-          proj.brollStatus = found + ' topic-matched visual(s) ready. Topics: ' + [...new Set(proj.brollItems.map(item=>item.query))].slice(0,4).join(' · ') + '. Images are timed to speech; credits are included.';
-          workflow.broll = true;
-          workflow.progress.broll = 100;
-          setWorkflowStageProgress(proj, 'broll', 100);
-          if (workflow.stage === 3) workflow.stage = 4;
-          showToast('B-Roll READY ✓ ' + found + ' topic-matched visual(s) prepared.');
+        if(!found&&isCurrentRun()) {
+          proj.brollStatus='Finding general free gaming visuals…'; setWorkflowStageProgress(proj,'broll',96); updateBrollStatus();
+          const asset=await findFreeBrollImage('video game gameplay');
+          if(asset&&isCurrentRun()) {const firstClip=clips[0]||{},start=Math.max(0,Number(firstClip.startSec)||0),end=Number(firstClip.endSec)||(start+8);proj.brollItems.push({...asset,query:'video game gameplay',startSec:start,endSec:Math.max(start+3,end),clipIndex:0});found=1;}
+        }
+        if(!isCurrentRun()) return;
+        proj.brollProcessing=false;
+        const workflow=ensureWorkflowState(proj);
+        if(found>0) {
+          proj.brollError=false; proj.brollNoTopics=false;
+          proj.brollStatus=found+' free visual(s) ready. '+(chunks.length?'Matched using spoken topics and clip context.':'Matched using game/clip context because no speech was detected.')+' Wikimedia credits are included.';
+          workflow.broll=true; workflow.progress.broll=100; setWorkflowStageProgress(proj,'broll',100);
+          if(workflow.stage===3) workflow.stage=4;
+          showToast('B-Roll READY ✓ '+found+' free visual(s) prepared.');
         } else {
-          proj.brollNoTopics = true;
-          proj.brollStatus = 'No matching topic images were found for the spoken sections. Check that the video has clear English dialogue, or turn B-Roll OFF to skip.';
-          workflow.broll = false;
-          workflow.progress.broll = 0;
-          setWorkflowStageProgress(proj, 'broll', 0);
-          showToast('No topic-matched B-Roll found. It has NOT been marked complete. Turn it OFF to skip or try another video.', 10000);
+          proj.brollNoTopics=true; proj.brollStatus='Wikimedia did not return a usable free image. Check internet, then turn B-Roll OFF and ON to retry.';
+          workflow.broll=false; workflow.progress.broll=0; setWorkflowStageProgress(proj,'broll',0);
+          showToast('No free image could be loaded. Check internet and retry B-Roll.',10000);
         }
-        updateBrollStatus();
-        updateWorkflowProgress();
-      } catch (error) {
-        if (!isCurrentRun()) return;
-        proj.brollProcessing = false;
-        proj.brollError = true;
-        proj.brollStatus = 'B-Roll could not prepare: ' + (error.message || 'unknown error') + '. It is NOT marked complete. Turn OFF to skip, then turn ON to retry.';
-        const workflow = ensureWorkflowState(proj);
-        workflow.broll = false;
-        workflow.progress.broll = 0;
-        setWorkflowStageProgress(proj, 'broll', 0);
-        updateBrollStatus();
-        updateWorkflowProgress();
-        showToast('B-Roll failed: ' + (error.message || 'unknown error') + '. Not marked OK.', 10000);
+        updateBrollStatus(); updateWorkflowProgress();
+      } catch(error) {
+        if(!isCurrentRun()) return;
+        proj.brollProcessing=false; proj.brollError=true;
+        proj.brollStatus='B-Roll could not prepare: '+(error.message||'unknown error')+'. Turn OFF and ON to retry.';
+        const workflow=ensureWorkflowState(proj); workflow.broll=false; workflow.progress.broll=0;
+        setWorkflowStageProgress(proj,'broll',0); updateBrollStatus(); updateWorkflowProgress();
+        showToast('B-Roll failed: '+(error.message||'unknown error')+'. Not marked ready.',10000);
       }
     }
 
