@@ -992,7 +992,7 @@
     // fetch reusable topic images from Wikimedia Commons (no API key).
     function brollPlainText(value) {
       return String(value || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ')
-        .replace(/&amp;/g, '&').replace(/\\s+/g, ' ').trim();
+        .replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
     }
 
     function brollSearchTerms(text) {
