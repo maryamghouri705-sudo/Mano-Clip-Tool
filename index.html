@@ -1210,7 +1210,7 @@
       return state.projects.find(p => p.id === state.activeProjectId) || state.projects[0];
     }
 
-    // Keep the four visible workflow steps tied to successful app actions.
+    // Keep all five workflow steps numbered until their task succeeds, then show a green check.
     function ensureWorkflowState(proj) {
       if (!proj.workflow) {
         proj.workflow = {
@@ -1341,7 +1341,7 @@
         if (icon) {
           icon.className = 'w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-black ' +
             (done ? 'bg-emerald-500 text-slate-950' : failed ? 'bg-rose-500/20 border border-rose-400 text-rose-300' : active ? 'border-2 border-cyan-400' : 'border border-slate-600');
-          icon.textContent = done ? '✓' : failed ? '!' : active ? '•' : '';
+          icon.textContent = done ? '✓' : failed ? '!' : String(index + 1);
         }
         pill.title = done ? stage.label + ' completed' : failed ? stage.label + ' failed — retry export' : active ? stage.label + ' in progress' : stage.label + ' waiting';
       });
