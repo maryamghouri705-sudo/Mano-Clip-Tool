@@ -2019,7 +2019,8 @@
     }
 
     async function scanSubjectFocus(source, now) {
-      const mode = proj.editSettings?.subject || document.getElementById('subjectTrackSelect')?.value || 'Center Crop';
+      const proj = getActiveProject();
+      const mode = proj?.editSettings?.subject || document.getElementById('subjectTrackSelect')?.value || 'Center Crop';
       if (!source || source.readyState < 2 || mode === 'Center Crop') { focusX = 0.5; focusY = 0.5; return; }
       if (mode === 'Face Tracking') {
         if (!('FaceDetector' in window)) { focusX = 0.5; focusY = 0.5; return; }
