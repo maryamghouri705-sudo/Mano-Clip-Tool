@@ -1105,7 +1105,7 @@
           mono[i] = a + (b - a) * fraction;
         }
         onProgress('Audio ready. Loading free English speech model…', 34);
-        const worker = new Worker('./whisper-worker.js?v=3');
+        const worker = new Worker('./whisper-worker.js?v=4');
         return await new Promise((resolve,reject)=>{
           const timer = setTimeout(()=>{worker.terminate();reject(new Error('Speech analysis took too long. Try a shorter video.'));}, 12*60*1000);
           worker.onmessage = event => {
