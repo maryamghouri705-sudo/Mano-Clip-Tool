@@ -1070,18 +1070,22 @@
 
     async function prepareProjectBroll(proj) {
       proj.brollProcessing = true;
+      setWorkflowStageProgress(proj, 'broll', 5);
       proj.brollStatus = 'Preparing speech-matched B-Roll…';
       proj.brollItems = [];
       updateBrollStatus();
       try {
         const chunks = await transcribeProjectForBroll(proj, message=>{
           proj.brollStatus = message;
+          setWorkflowStageProgress(proj, 'broll', Math.min(55, Math.max(10, Number(proj.workflow?.progress?.broll) || 0) + 3));
           updateBrollStatus();
         });
+        setWorkflowStageProgress(proj, 'broll', 60);
         proj.brollTranscript = chunks;
         let found = 0;
         for (let index=0; index<(proj.clips || []).length; index++) {
           const clip = proj.clips[index];
+          setWorkflowStageProgress(proj, 'broll', 60 + Math.round(((index + 1) / Math.max(1, proj.clips.length)) * 35));
           const start = Math.max(0, Number(clip.startSec) || 0);
           const end = Math.min(Number(proj.durationSeconds) || Infinity,
             Number(clip.endSec) || (start + (parseFloat(String(clip.duration || '30').split(':').pop()) || 30)));
@@ -1106,6 +1110,7 @@
           }
         }
         proj.brollProcessing = false;
+        setWorkflowStageProgress(proj, 'broll', 100);
         proj.brollStatus = found
           ? found + ' topic-matched free image(s) ready. Credits are included in the video.'
           : 'No clear spoken topic found. Same-video cutaways will be used instead.';
@@ -1114,6 +1119,7 @@
         showToast(found ? 'B-Roll ready: ' + found + ' topic-matched visual(s) found.' : 'No clear speech topics found; using the existing cutaway effect.');
       } catch (error) {
         proj.brollProcessing = false;
+        setWorkflowStageProgress(proj, 'broll', 100);
         proj.brollStatus = 'Online topic search could not prepare: ' + (error.message || 'unknown error') + ' · using same-video cutaways.';
         updateBrollStatus();
         updateWorkflowProgress();
@@ -1220,7 +1226,15 @@
         };
       }
       if (typeof proj.workflow.stage !== 'number') proj.workflow.stage = 0;
+      if (!proj.workflow.progress) proj.workflow.progress = {};
       return proj.workflow;
+    }
+
+    function setWorkflowStageProgress(proj, key, percent) {
+      if (!proj) return;
+      const w = ensureWorkflowState(proj);
+      w.progress[key] = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+      updateWorkflowProgress();
     }
 
     function renderWorkflowNav() {
@@ -1253,16 +1267,22 @@
       next.classList.toggle('opacity-40',next.disabled); next.classList.toggle('cursor-not-allowed',next.disabled);
     }
 
-    function applyEditingStage(proj) {
+    async function applyEditingStage(proj) {
       if (!proj || !proj.isRealVideo || !Array.isArray(proj.clips) || !proj.clips.length) {
         showToast('Editing cannot be applied yet. Please create Viral Clips first.');
         return false;
       }
+      setWorkflowStageProgress(proj, 'edit', 10);
+      await new Promise(resolve => setTimeout(resolve, 120));
       const ratio = document.getElementById('aspectRatioSelect')?.value || '9:16';
       const subject = document.getElementById('subjectTrackSelect')?.value || 'Center Crop';
       const quality = document.getElementById('qualitySelect')?.value || '1080p';
       const zoom = Math.max(1, Math.min(1.4, Number(document.getElementById('zoomLevelSelect')?.value || 1)));
+      setWorkflowStageProgress(proj, 'edit', 45);
+      await new Promise(resolve => setTimeout(resolve, 120));
       proj.editSettings = { ratio, subject, quality, zoom, appliedAt: Date.now() };
+      setWorkflowStageProgress(proj, 'edit', 75);
+      await new Promise(resolve => setTimeout(resolve, 120));
       const hasCaptions = proj.clips.some(clip => Array.isArray(clip.lines) && clip.lines.length);
       const report = document.getElementById('editingReport');
       if (report) {
@@ -1275,6 +1295,7 @@
           '<div>' + (hasCaptions ? '✓ Existing caption overlays will be included' : '• Captions: no transcript captions are available in these clips yet') + '</div>' +
           '<div class="mt-1 text-emerald-300 font-bold">Settings saved and will be used when rendering.</div>';
       }
+      setWorkflowStageProgress(proj, 'edit', 100);
       return true;
     }
 
@@ -1286,7 +1307,7 @@
       w.stage=index; updateWorkflowProgress();
     }
 
-    function advanceWorkflowStage() {
+    async function advanceWorkflowStage() {
       const p=getActiveProject(); if(!p) return;
       const w=ensureWorkflowState(p);
       if(w.stage===0) {
@@ -1296,14 +1317,14 @@
         if(!w.clips) { showToast('Please run Start Clipping and wait for Viral Clips ✓.'); return; }
         w.stage=2;
       } else if(w.stage===2) {
-        if (!applyEditingStage(p)) return;
-        w.edit=true; w.stage=3; showToast('Editing applied ✓ Settings saved for export.');
+        if (!(await applyEditingStage(p))) return;
+        w.edit=true; w.progress.edit=100; w.stage=3; showToast('Editing applied ✓ Settings saved for export.');
       } else if(w.stage===3) {
         if (p.brollEnabled && p.brollProcessing) {
           showToast('Please wait. B-Roll visuals are still being prepared.');
           return;
         }
-        w.broll=true; w.stage=4; showToast(p.brollEnabled?'B-Roll ready ✓ Moving to Rendering.':'B-Roll skipped ✓ Moving to Rendering.');
+        w.progress.broll=100; w.broll=true; w.stage=4; showToast(p.brollEnabled?'B-Roll ready ✓ Moving to Rendering.':'B-Roll skipped ✓ Moving to Rendering.');
       } else {
         if(w.render) return;
         showToast('Rendering started. Please wait for the download confirmation.');
@@ -1339,11 +1360,13 @@
         pill.className = 'flex items-center gap-1.5 text-xs font-semibold ' +
           (done ? 'text-emerald-400' : failed ? 'text-rose-300' : active ? 'text-white font-bold' : 'text-slate-500');
         if (icon) {
-          icon.className = 'w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-black ' +
-            (done ? 'bg-emerald-500 text-slate-950' : failed ? 'bg-rose-500/20 border border-rose-400 text-rose-300' : active ? 'border-2 border-cyan-400' : 'border border-slate-600');
-          icon.textContent = done ? '✓' : failed ? '!' : String(index + 1);
+          const pct = Math.max(0, Math.min(99, Number(workflow.progress?.[stage.key]) || 0));
+          const running = !done && !failed && pct > 0;
+          icon.className = 'w-7 h-7 rounded-full flex items-center justify-center text-[8px] font-black tabular-nums transition-all duration-200 ' +
+            (done ? 'bg-emerald-500 text-slate-950' : failed ? 'bg-rose-500/20 border border-rose-400 text-rose-300' : running || active ? 'border-2 border-cyan-400 bg-cyan-500/10 text-cyan-200' : 'border border-slate-600 text-slate-500');
+          icon.textContent = done ? '✓' : failed ? '!' : running ? pct + '%' : '';
         }
-        pill.title = done ? stage.label + ' completed' : failed ? stage.label + ' failed — retry export' : active ? stage.label + ' in progress' : stage.label + ' waiting';
+        pill.title = done ? stage.label + ' completed' : failed ? stage.label + ' failed — retry export' : (Number(workflow.progress?.[stage.key]) > 0 ? stage.label + ' ' + workflow.progress[stage.key] + '% complete' : active ? stage.label + ' ready to start' : stage.label + ' waiting');
       });
       [1, 2, 3, 4].forEach((number) => {
         const connector = document.getElementById('stepConnector' + number);
@@ -1534,7 +1557,7 @@
 
     // Fast audio sampling: inspect only as many points as requested clips.
     // This is a lightweight loudness heuristic, not semantic AI or a virality guarantee.
-    async function findHighActivityMoments(project, count, clipSeconds) {
+    async function findHighActivityMoments(project, count, clipSeconds, onProgress = () => {}) {
       const probe = document.createElement('video');
       probe.preload = 'metadata';
       probe.playsInline = true;
@@ -1569,6 +1592,7 @@
 
         const samples = [];
         for (let i = 0; i < sampleCount; i++) {
+          onProgress(10 + Math.round((i / Math.max(1, sampleCount)) * 80));
           const start = sampleCount === 1 ? maxStart / 2 : maxStart * i / (sampleCount - 1);
           await new Promise((resolve, reject) => {
             const timer = setTimeout(() => reject(new Error('Video seek is taking too long. Please try a smaller video.')), 8000);
@@ -1649,7 +1673,8 @@
         const totalDuration = Number(preview?.duration) || 0;
         head.textContent='Quickly scanning video sound…';
         sub.textContent='Checking short audio samples for strong moments';
-        const audioStarts = await findHighActivityMoments(proj, count, duration);
+        setWorkflowStageProgress(proj, 'clips', 5);
+        const audioStarts = await findHighActivityMoments(proj, count, duration, pct => setWorkflowStageProgress(proj, 'clips', pct));
         const moments = audioStarts.map((start, idx) => ({
           start, end: Math.min(totalDuration || start + duration, start + duration),
           score: Math.max(65, 88 - idx * 3),
@@ -1658,6 +1683,7 @@
           category: 'audio'
         }));
         if (!moments.length) throw new Error('No usable audio activity was found. Please check that your video has sound.');
+        setWorkflowStageProgress(proj, 'clips', 95);
         proj.clips=moments.map((clip,idx)=>({
           id:`browser-ai-${idx+1}`, score:clip.score,
           duration:formatTime(Math.max(1, clip.end - clip.start)),
@@ -1671,6 +1697,7 @@
         overlay.classList.add('hidden');
         renderTimelineClips(); renderViralShortsPanel(); selectViralClip(0, false);
         ensureWorkflowState(proj).clips = true;
+        ensureWorkflowState(proj).progress.clips = 100;
         updateWorkflowProgress();
         showToast(`Found ${proj.clips.length} sound-based clip moments.`);
       } catch(err) {
@@ -2114,6 +2141,7 @@
       // Do not auto-mark Editing or B-Roll complete when export begins.
       workflow.rendering = true;
       workflow.renderError = false;
+      workflow.progress.render = Math.max(0, Number(workflow.progress.render) || 0);
       updateWorkflowProgress();
       updateShortDownloadUI(idx, { status: 'working', phase: 'Preparing video…', percent: 0, elapsed: 0, duration: estimatedDuration });
       showToast(`Preparing Short #${idx + 1} • ${quality}...`);
@@ -2151,6 +2179,7 @@
           const allRendered = success && proj.clips.length > 0 &&
             proj.clips.every((_, clipIndex) => shortDownloadState[clipIndex]?.status === 'done');
           workflow.render = allRendered;
+          if (allRendered) workflow.progress.render = 100;
           workflow.rendering = false;
           workflow.renderError = !success;
           updateWorkflowProgress();
@@ -2329,6 +2358,8 @@
                 ? Math.max(0, sourceVideo.currentTime - sourceStartTime)
                 : Math.max(0, (now - startedAt) / 1000);
               const pct = Math.min(99, Math.floor((elapsed / duration) * 100));
+              const renderPct = Math.min(99, Math.floor(((idx + pct / 100) / Math.max(1, proj.clips.length)) * 100));
+              setWorkflowStageProgress(proj, 'render', renderPct);
               updateShortDownloadUI(idx, { status: 'working', phase: 'Creating video file…', percent: pct, elapsed, duration });
             }
             const ended = proj.isRealVideo
