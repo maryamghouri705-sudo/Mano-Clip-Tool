@@ -996,11 +996,11 @@
     }
 
     function brollSearchTerms(text) {
-      const stop = new Set(('about after again also another because before being between could every first from have here into just like make many more most much only other over said same some such than that them then there these they this those through time very what when where which while with would your you the and for are was were has had its our out not but can all any use using video clip sound moment listen watch').split(' '));
-      const words = brollPlainText(text).toLowerCase().match(/[a-z][a-z0-9-]{3,}/g) || [];
-      const counts = new Map();
-      words.forEach(word => { if (!stop.has(word)) counts.set(word, (counts.get(word) || 0) + 1); });
-      return [...counts.entries()].sort((a,b) => b[1]-a[1]).slice(0,5).map(x=>x[0]).join(' ');
+      const stop = new Set(('about above after again also although another around because before being below between both came can could did does doing down during each either every few for from further had has have having here hers herself him himself his how into itself just more most much must near nor not once only other our ours out over own same she should some such than that the their theirs them themselves then there these they this those through too under until upon very was were what whatever when where which while who whom whose why will with would you your yours yourself yourselves youre thats theres').split(' '));
+      const words = brollPlainText(text).toLowerCase().match(/[a-z][a-z0-9-]{2,}/g) || [];
+      const seen = new Set();
+      const useful = words.filter(word => !stop.has(word) && !seen.has(word) && (seen.add(word), true));
+      return useful.slice(0,5).join(' ');
     }
 
     async function transcribeProjectForBroll(proj, onProgress) {
@@ -1080,6 +1080,8 @@
 
     async function prepareProjectBroll(proj) {
       proj.brollProcessing = true;
+      proj.brollError = false;
+      proj.brollNoTopics = false;
       setWorkflowStageProgress(proj, 'broll', 5);
       proj.brollStatus = 'Preparing speech-matched B-Roll…';
       proj.brollItems = [];
@@ -1087,61 +1089,90 @@
       try {
         const chunks = await transcribeProjectForBroll(proj, message=>{
           proj.brollStatus = message;
-          setWorkflowStageProgress(proj, 'broll', Math.min(55, Math.max(10, Number(proj.workflow?.progress?.broll) || 0) + 3));
+          setWorkflowStageProgress(proj, 'broll', Math.min(55, Math.max(10, Number(proj.workflow?.progress?.broll) || 0) + 2));
           updateBrollStatus();
         });
-        setWorkflowStageProgress(proj, 'broll', 60);
         proj.brollTranscript = chunks;
+        if (!chunks.length) throw new Error('No English speech with usable timestamps was detected. B-Roll needs spoken topics.');
+        const clips = Array.isArray(proj.clips) ? proj.clips : [];
         let found = 0;
-        for (let index=0; index<(proj.clips || []).length; index++) {
-          const clip = proj.clips[index];
-          setWorkflowStageProgress(proj, 'broll', 60 + Math.round(((index + 1) / Math.max(1, proj.clips.length)) * 35));
+        const searched = new Set();
+        for (let index=0; index<clips.length; index++) {
+          const clip = clips[index];
           const start = Math.max(0, Number(clip.startSec) || 0);
           const end = Math.min(Number(proj.durationSeconds) || Infinity,
             Number(clip.endSec) || (start + (parseFloat(String(clip.duration || '30').split(':').pop()) || 30)));
-          const spoken = chunks.filter(part=>{
+          const speech = chunks.filter(part=>{
             const stamp = Array.isArray(part.timestamp) ? part.timestamp : [0,0];
-            return Number(stamp[1]) >= start && Number(stamp[0]) <= end;
-          }).map(part=>part.text || '').join(' ');
-          const captionText = (clip.lines || []).map(line=>(line.words || []).join(' ')).join(' ');
-          const query = brollSearchTerms(spoken || captionText || clip.hook || '');
-          if (!query) continue;
-          proj.brollStatus = 'Finding free visuals: ' + query;
-          updateBrollStatus();
-          try {
-            const asset = await findFreeBrollImage(query);
-            if (!asset) continue;
-            const clipDuration = Math.max(4, end-start);
-            const showStart = start + Math.min(3, clipDuration*0.3);
-            proj.brollItems.push({...asset,query,startSec:showStart,endSec:Math.min(end,showStart+3.5),clipIndex:index});
-            found++;
-          } catch (searchError) {
-            console.warn('B-Roll image search skipped:',searchError);
+            return Number(stamp[1]) > start && Number(stamp[0]) < end && String(part.text || '').trim();
+          });
+          if (!speech.length) continue;
+
+          // Build separate 8-second topic windows so visuals change as the conversation changes.
+          const windowSize = 8;
+          const maxWindows = 3;
+          let clipVisuals = 0;
+          for (let windowStart=start; windowStart<end && clipVisuals<maxWindows; windowStart+=windowSize) {
+            const windowEnd = Math.min(end, windowStart+windowSize);
+            const matching = speech.filter(part=>{
+              const stamp=Array.isArray(part.timestamp)?part.timestamp:[0,0];
+              return Number(stamp[1])>windowStart && Number(stamp[0])<windowEnd;
+            });
+            const spokenText = matching.map(part=>part.text || '').join(' ');
+            const captionText = (clip.lines || []).map(line=>(line.words || []).join(' ')).join(' ');
+            const query = brollSearchTerms(spokenText || captionText || '');
+            if (!query || searched.has(query.toLowerCase())) continue;
+            searched.add(query.toLowerCase());
+            proj.brollStatus = 'Matching spoken topic: ' + query;
+            setWorkflowStageProgress(proj, 'broll', Math.min(94, 60 + Math.round((index / Math.max(1,clips.length))*20) + clipVisuals*4));
+            updateBrollStatus();
+            try {
+              const asset = await findFreeBrollImage(query);
+              if (!asset) continue;
+              const showStart = Math.max(start, windowStart);
+              const showEnd = Math.min(end, Math.max(windowEnd, showStart+3));
+              proj.brollItems.push({...asset,query,startSec:showStart,endSec:showEnd,clipIndex:index});
+              found++;
+              clipVisuals++;
+            } catch (searchError) {
+              console.warn('B-Roll topic image search skipped:',searchError);
+            }
           }
+          setWorkflowStageProgress(proj, 'broll', Math.min(96, 60 + Math.round(((index+1)/Math.max(1,clips.length))*35)));
         }
+
         proj.brollProcessing = false;
-        setWorkflowStageProgress(proj, 'broll', 100);
-        proj.brollStatus = found
-          ? found + ' topic-matched free image(s) ready. Credits are included in the video.'
-          : 'No clear spoken topic found. Same-video cutaways will be used instead.';
         const workflow = ensureWorkflowState(proj);
-        workflow.broll = true;
-        workflow.progress.broll = 100;
-        if (workflow.stage === 3) workflow.stage = 4;
+        if (found > 0) {
+          proj.brollError = false;
+          proj.brollNoTopics = false;
+          proj.brollStatus = found + ' topic-matched visual(s) ready. Images are timed to the spoken sections; credits are included.';
+          workflow.broll = true;
+          workflow.progress.broll = 100;
+          setWorkflowStageProgress(proj, 'broll', 100);
+          if (workflow.stage === 3) workflow.stage = 4;
+          showToast('B-Roll READY ✓ ' + found + ' topic-matched visual(s) prepared.');
+        } else {
+          proj.brollNoTopics = true;
+          proj.brollStatus = 'No matching topic images were found for the spoken sections. Check that the video has clear English dialogue, or turn B-Roll OFF to skip.';
+          workflow.broll = false;
+          workflow.progress.broll = 0;
+          setWorkflowStageProgress(proj, 'broll', 0);
+          showToast('No topic-matched B-Roll found. It has NOT been marked complete. Turn it OFF to skip or try another video.', 10000);
+        }
         updateBrollStatus();
         updateWorkflowProgress();
-        showToast(found ? 'B-Roll READY ✓ ' + found + ' topic-matched visual(s) found. Moving to Rendering.' : 'B-Roll READY ✓ No clear speech topics; same-video cutaways will be used. Moving to Rendering.');
       } catch (error) {
         proj.brollProcessing = false;
-        setWorkflowStageProgress(proj, 'broll', 100);
-        proj.brollStatus = 'Online topic search could not prepare: ' + (error.message || 'unknown error') + ' · using same-video cutaways.';
+        proj.brollError = true;
+        proj.brollStatus = 'B-Roll could not prepare: ' + (error.message || 'unknown error') + '. It is NOT marked complete. Turn OFF to skip, then turn ON to retry.';
         const workflow = ensureWorkflowState(proj);
-        workflow.broll = true;
-        workflow.progress.broll = 100;
-        if (workflow.stage === 3) workflow.stage = 4;
+        workflow.broll = false;
+        workflow.progress.broll = 0;
+        setWorkflowStageProgress(proj, 'broll', 0);
         updateBrollStatus();
         updateWorkflowProgress();
-        showToast('B-Roll finished with fallback ✓ Moving to Rendering. ' + (error.message || ''), 10000);
+        showToast('B-Roll failed: ' + (error.message || 'unknown error') + '. Not marked OK.', 10000);
       }
     }
 
@@ -1205,12 +1236,14 @@
       const status = document.getElementById('brollStatus');
       if (toggle) {
         toggle.disabled = !p?.isRealVideo;
-        toggle.textContent = !p?.brollEnabled || !p?.isRealVideo ? 'OFF' : (p?.brollProcessing ? 'ANALYSING…' : 'READY ✓');
-        toggle.className = p?.brollEnabled && p?.isRealVideo && !p?.brollProcessing
+        toggle.textContent = !p?.brollEnabled || !p?.isRealVideo ? 'OFF' : (p?.brollProcessing ? 'ANALYSING…' : p?.brollError ? 'FAILED' : p?.brollNoTopics ? 'NO MATCH' : 'READY ✓');
+        toggle.className = p?.brollEnabled && p?.isRealVideo && !p?.brollProcessing && !p?.brollError && !p?.brollNoTopics
           ? 'px-4 py-2 rounded-lg emerald-cyan-btn text-slate-950 text-xs font-extrabold shadow cursor-pointer'
-          : p?.brollEnabled && p?.isRealVideo
-            ? 'px-4 py-2 rounded-lg border border-amber-400/60 bg-amber-500/15 text-amber-200 text-xs font-extrabold shadow cursor-wait'
-            : 'px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold shadow cursor-pointer';
+          : p?.brollEnabled && p?.isRealVideo && (p?.brollError || p?.brollNoTopics)
+            ? 'px-4 py-2 rounded-lg border border-rose-400/60 bg-rose-500/15 text-rose-200 text-xs font-extrabold shadow cursor-pointer'
+            : p?.brollEnabled && p?.isRealVideo
+              ? 'px-4 py-2 rounded-lg border border-amber-400/60 bg-amber-500/15 text-amber-200 text-xs font-extrabold shadow cursor-wait'
+              : 'px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold shadow cursor-pointer';
       }
       if (status) status.textContent = !p?.isRealVideo
         ? 'Upload a source video to enable this effect.'
@@ -1395,6 +1428,10 @@
       } else if(w.stage===3) {
         if (p.brollEnabled && p.brollProcessing) {
           showToast('Please wait. B-Roll visuals are still being prepared.');
+          return;
+        }
+        if (p.brollEnabled && (!w.broll || !(p.brollItems || []).length)) {
+          showToast('B-Roll has not prepared matching visuals yet. Turn B-Roll OFF to skip, or turn it OFF and ON to retry.');
           return;
         }
         w.progress.broll=100; w.broll=true; w.stage=4; showToast(p.brollEnabled?'B-Roll ready ✓ Moving to Rendering.':'B-Roll skipped ✓ Moving to Rendering.');
@@ -2421,7 +2458,7 @@
               const activeBrollImage = proj.isRealVideo && proj.brollEnabled
                 ? (proj.brollItems || []).find(item => sourceVideo.currentTime >= item.startSec && sourceVideo.currentTime <= item.endSec)
                 : null;
-              const showBroll = proj.isRealVideo && proj.brollEnabled && !activeBrollImage && (elapsedForBroll % 15) >= 6 && (elapsedForBroll % 15) < 9;
+              const showBroll = proj.isRealVideo && proj.brollEnabled && (proj.brollItems || []).length > 0 && !activeBrollImage && (elapsedForBroll % 15) >= 6 && (elapsedForBroll % 15) < 9;
               const cutaway = brollVideos[0];
               if (showBroll && cutaway?.readyState >= 2) drawCover(cutaway, true);
               else if (showBroll) drawCover(sourceVideo, true);
