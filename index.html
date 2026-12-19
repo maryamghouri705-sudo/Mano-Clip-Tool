@@ -1313,6 +1313,17 @@
       workflow.render = false;
       workflow.renderError = false;
       if (p.brollEnabled) {
+        // Unlock Web Audio directly from the user's ON-button gesture so Chrome
+        // can analyse the video's audio later without playing it through speakers.
+        try {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            p.brollAudioContext = new AudioContextClass();
+            p.brollAudioContext.resume().catch(() => {});
+          }
+        } catch (audioInitError) {
+          console.warn('Browser audio context could not be prepared:', audioInitError);
+        }
         p.brollItems = [];
         p.brollError = false;
         p.brollNoTopics = false;
