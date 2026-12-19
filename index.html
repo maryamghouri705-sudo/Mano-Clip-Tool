@@ -1284,10 +1284,11 @@
         showToast('B-Roll is ON. Speech analysis is starting…');
         prepareProjectBroll(p, runId);
       } else {
-        workflow.broll = true;
-        workflow.progress.broll = 100;
-        showToast('B-Roll is OFF. Standard video export selected.');
-        if (workflow.stage === 3) workflow.stage = 4;
+        // OFF means not prepared yet; do not show a green completion check here.
+        // The user can skip B-Roll explicitly with the workflow Next button.
+        workflow.broll = false;
+        workflow.progress.broll = 0;
+        showToast('B-Roll is OFF. Turn it ON to prepare visuals, or use Next to skip this step.');
         updateWorkflowProgress();
       }
     }
@@ -1300,13 +1301,21 @@
         toggle.disabled = !p;
         toggle.setAttribute('aria-pressed', p?.brollEnabled ? 'true' : 'false');
         toggle.textContent = !p?.brollEnabled || !p?.isRealVideo ? 'OFF' : (p?.brollProcessing ? 'ANALYSING… · TAP TO TURN OFF' : p?.brollError ? 'FAILED · TAP TO TURN OFF' : p?.brollNoTopics ? 'NO MATCH · TAP TO TURN OFF' : 'ON ✓ · TAP TO TURN OFF');
-        toggle.className = p?.brollEnabled && p?.isRealVideo && !p?.brollProcessing && !p?.brollError && !p?.brollNoTopics
-          ? 'px-4 py-2 rounded-lg emerald-cyan-btn text-slate-950 text-xs font-extrabold shadow cursor-pointer'
-          : p?.brollEnabled && p?.isRealVideo && (p?.brollError || p?.brollNoTopics)
-            ? 'px-4 py-2 rounded-lg border border-rose-400/60 bg-rose-500/15 text-rose-200 text-xs font-extrabold shadow cursor-pointer'
-            : p?.brollEnabled && p?.isRealVideo
-              ? 'px-4 py-2 rounded-lg border border-amber-400/60 bg-amber-500/15 text-amber-200 text-xs font-extrabold shadow cursor-wait'
-              : 'px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold shadow cursor-pointer';
+        const brollState = !p?.isRealVideo || !p?.brollEnabled ? 'off'
+          : p?.brollProcessing ? 'working'
+          : p?.brollError || p?.brollNoTopics ? 'failed' : 'ready';
+        toggle.dataset.state = brollState;
+        toggle.style.background = brollState === 'ready' ? 'linear-gradient(135deg,#10b981 0%,#06b6d4 100%)'
+          : brollState === 'working' ? 'rgba(245,158,11,.18)'
+          : brollState === 'failed' ? 'rgba(244,63,94,.18)' : '#334155';
+        toggle.style.color = brollState === 'ready' ? '#020617'
+          : brollState === 'working' ? '#fde68a'
+          : brollState === 'failed' ? '#fecdd3' : '#ffffff';
+        toggle.style.border = brollState === 'ready' ? '1px solid rgba(52,211,153,.65)'
+          : brollState === 'working' ? '1px solid rgba(251,191,36,.65)'
+          : brollState === 'failed' ? '1px solid rgba(251,113,133,.65)' : '1px solid rgba(148,163,184,.25)';
+        toggle.style.cursor = 'pointer';
+        toggle.className = 'px-4 py-2 rounded-lg text-xs font-extrabold shadow transition-colors';
       }
       if (status) status.textContent = !p?.isRealVideo
         ? 'Upload your own video to use B-Roll. The sample project cannot run this effect.'
@@ -1510,7 +1519,17 @@
           showToast('B-Roll has not prepared matching visuals yet. Turn B-Roll OFF to skip, or turn it OFF and ON to retry.');
           return;
         }
-        w.progress.broll=100; w.broll=true; w.stage=4; showToast(p.brollEnabled?'B-Roll ready ✓ Moving to Rendering.':'B-Roll skipped ✓ Moving to Rendering.');
+        if (p.brollEnabled) {
+          if (!w.broll || !(p.brollItems || []).length) {
+            showToast('B-Roll visuals are not ready yet. Please wait for successful preparation.');
+            return;
+          }
+        } else {
+          // Only mark the B-Roll step complete when the user explicitly skips it.
+          w.broll = true;
+          w.progress.broll = 100;
+        }
+        w.stage=4; showToast(p.brollEnabled?'B-Roll ready ✓ Moving to Rendering.':'B-Roll skipped ✓ Moving to Rendering.');
       } else {
         if(w.render) return;
         showToast('Rendering started. Please wait for the download confirmation.');
