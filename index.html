@@ -1020,7 +1020,10 @@
       const video = document.createElement('video');
       video.preload = 'auto';
       video.playsInline = true;
-      video.muted = false;
+      // Start muted so Chrome permits background analysis playback without
+      // requiring a second manual click. The audio is captured only through
+      // Web Audio into an in-memory recorder, never sent to speakers.
+      video.muted = true;
       video.volume = 1;
       video.src = proj.videoUrl;
       let audioContext = proj.brollAudioContext || null;
@@ -1042,7 +1045,7 @@
         const duration = Number(video.duration);
         if (!Number.isFinite(duration) || duration <= 0) throw new Error('The uploaded video has no readable duration.');
         if (duration > 900) throw new Error('For browser memory safety, B-Roll speech analysis currently supports videos up to 15 minutes. You can still turn B-Roll OFF and continue.');
-        onProgress('Connecting the video audio privately inside Chrome…', 5);
+        onProgress('Connecting video audio privately inside Chrome…', 5);
 
         // Resume the context in the original ON-button gesture when available.
         if (!audioContext || audioContext.state === 'closed') audioContext = new AudioContextClass();
@@ -1067,8 +1070,12 @@
         recorder.start(1000);
         try {
           await video.play();
+          // Once muted autoplay has started, unmute the media element. Its
+          // MediaElementAudioSourceNode is connected only to MediaRecorder,
+          // so the captured audio is not played through the computer speakers.
+          video.muted = false;
         } catch (playError) {
-          throw new Error('Chrome blocked background audio analysis. Click the video Play button once, pause it, then turn B-Roll ON again.');
+          throw new Error('Chrome could not start silent background analysis. Reload the page and try B-Roll again.');
         }
         await new Promise((resolve, reject) => {
           const timer = setTimeout(() => reject(new Error('Audio capture timed out. Please try a shorter video.')), Math.max(60000, duration * 1000 + 30000));
@@ -1104,7 +1111,7 @@
           const b = input[Math.min(left + 1, input.length - 1)] || 0;
           mono[i] = a + (b - a) * fraction;
         }
-        onProgress('Audio ready. Loading free English speech model…', 34);
+        onProgress('Audio ready. Loading free multilingual speech model…', 34);
         const worker = new Worker('./whisper-worker.js?v=4');
         return await new Promise((resolve,reject)=>{
           const timer = setTimeout(()=>{worker.terminate();reject(new Error('Speech analysis took too long. Try a shorter video.'));}, 12*60*1000);
@@ -1299,8 +1306,17 @@
       workflow.render = false;
       workflow.renderError = false;
       if (p.brollEnabled) {
-        // B-Roll now uses the selected clips' existing context and image assets.
-        // Do not create a second Web Audio context here; it is not needed.
+        // Resume Web Audio immediately inside the user's button click. Waiting
+        // until after video metadata loads can lose Chrome's user activation.
+        try {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            p.brollAudioContext = new AudioContextClass();
+            p.brollAudioContext.resume().catch(error => console.warn('B-Roll audio context resume:', error));
+          }
+        } catch (audioInitError) {
+          console.warn('B-Roll audio context could not start:', audioInitError);
+        }
         p.brollItems = [];
         p.brollError = false;
         p.brollNoTopics = false;
