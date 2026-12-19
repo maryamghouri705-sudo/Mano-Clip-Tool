@@ -1210,6 +1210,10 @@
         updateBrollStatus();
         return;
       }
+      if (p.brollEnabled && (p.brollError || p.brollNoTopics)) {
+        setBrollEnabled(true); // Retry a failed or unmatched analysis.
+        return;
+      }
       setBrollEnabled(!p.brollEnabled);
     }
     function setBrollEnabled(on) {
