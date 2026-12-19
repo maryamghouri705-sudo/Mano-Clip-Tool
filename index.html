@@ -1078,7 +1078,9 @@
       return null;
     }
 
-    async function prepareProjectBroll(proj) {
+    async function prepareProjectBroll(proj, runId = proj.brollRunId) {
+      const isCurrentRun = () => proj.brollEnabled && proj.brollRunId === runId;
+      if (!isCurrentRun()) return;
       proj.brollProcessing = true;
       proj.brollError = false;
       proj.brollNoTopics = false;
@@ -1088,10 +1090,12 @@
       updateBrollStatus();
       try {
         const chunks = await transcribeProjectForBroll(proj, message=>{
+          if (!isCurrentRun()) return;
           proj.brollStatus = message;
           setWorkflowStageProgress(proj, 'broll', Math.min(55, Math.max(10, Number(proj.workflow?.progress?.broll) || 0) + 2));
           updateBrollStatus();
         });
+        if (!isCurrentRun()) return;
         proj.brollTranscript = chunks;
         if (!chunks.length) throw new Error('No English speech with usable timestamps was detected. B-Roll needs spoken topics.');
         const clips = Array.isArray(proj.clips) ? proj.clips : [];
@@ -1113,6 +1117,7 @@
           const maxWindows = 3;
           let clipVisuals = 0;
           for (let windowStart=start; windowStart<end && clipVisuals<maxWindows; windowStart+=windowSize) {
+            if (!isCurrentRun()) return;
             const windowEnd = Math.min(end, windowStart+windowSize);
             const matching = speech.filter(part=>{
               const stamp=Array.isArray(part.timestamp)?part.timestamp:[0,0];
@@ -1128,6 +1133,7 @@
             updateBrollStatus();
             try {
               const asset = await findFreeBrollImage(query);
+              if (!isCurrentRun()) return;
               if (!asset) continue;
               const showStart = Math.max(start, windowStart);
               const showEnd = Math.min(end, Math.max(windowEnd, showStart+3));
@@ -1141,6 +1147,7 @@
           setWorkflowStageProgress(proj, 'broll', Math.min(96, 60 + Math.round(((index+1)/Math.max(1,clips.length))*35)));
         }
 
+        if (!isCurrentRun()) return;
         proj.brollProcessing = false;
         const workflow = ensureWorkflowState(proj);
         if (found > 0) {
@@ -1163,6 +1170,7 @@
         updateBrollStatus();
         updateWorkflowProgress();
       } catch (error) {
+        if (!isCurrentRun()) return;
         proj.brollProcessing = false;
         proj.brollError = true;
         proj.brollStatus = 'B-Roll could not prepare: ' + (error.message || 'unknown error') + '. It is NOT marked complete. Turn OFF to skip, then turn ON to retry.';
@@ -1196,13 +1204,24 @@
 
     function toggleBrollEffect() {
       const p = getActiveProject();
-      if (!p) return;
+      if (!p) { showToast('Open a video project first.'); return; }
+      if (!p.isRealVideo) {
+        showToast('Please upload your own video first. B-Roll is not available in the sample project.', 8000);
+        updateBrollStatus();
+        return;
+      }
       setBrollEnabled(!p.brollEnabled);
     }
     function setBrollEnabled(on) {
       const p = getActiveProject();
       if (!p) return;
-      p.brollEnabled = !!on && !!p.isRealVideo;
+      if (on && !p.isRealVideo) {
+        showToast('Please upload your own video first.'); return;
+      }
+      // A new run token prevents an older analysis from turning B-Roll back ON after OFF is clicked.
+      p.brollRunId = (Number(p.brollRunId) || 0) + 1;
+      const runId = p.brollRunId;
+      p.brollEnabled = !!on;
       const workflow = ensureWorkflowState(p);
       workflow.broll = false;
       workflow.progress.broll = 0;
@@ -1210,22 +1229,26 @@
       workflow.renderError = false;
       if (p.brollEnabled) {
         p.brollItems = [];
+        p.brollError = false;
+        p.brollNoTopics = false;
         p.brollProcessing = true;
         p.brollStatus = 'Starting B-Roll analysis…';
       } else {
         p.brollItems = [];
         p.brollProcessing = false;
+        p.brollError = false;
+        p.brollNoTopics = false;
         p.brollStatus = 'B-Roll is OFF.';
       }
       updateBrollStatus();
       updateWorkflowProgress();
       if (p.brollEnabled) {
-        showToast('B-Roll analysis started. Wait for READY ✓; no Next confirmation will be needed.');
-        prepareProjectBroll(p);
+        showToast('B-Roll is ON. Speech analysis is starting…');
+        prepareProjectBroll(p, runId);
       } else {
         workflow.broll = true;
         workflow.progress.broll = 100;
-        showToast('B-Roll skipped ✓ Standard video export selected.');
+        showToast('B-Roll is OFF. Standard video export selected.');
         if (workflow.stage === 3) workflow.stage = 4;
         updateWorkflowProgress();
       }
@@ -1235,8 +1258,10 @@
       const toggle = document.getElementById('brollEnabledToggle');
       const status = document.getElementById('brollStatus');
       if (toggle) {
-        toggle.disabled = !p?.isRealVideo;
-        toggle.textContent = !p?.brollEnabled || !p?.isRealVideo ? 'OFF' : (p?.brollProcessing ? 'ANALYSING…' : p?.brollError ? 'FAILED' : p?.brollNoTopics ? 'NO MATCH' : 'READY ✓');
+        // Keep the control clickable so users can always switch an active analysis OFF.
+        toggle.disabled = !p;
+        toggle.setAttribute('aria-pressed', p?.brollEnabled ? 'true' : 'false');
+        toggle.textContent = !p?.brollEnabled || !p?.isRealVideo ? 'OFF' : (p?.brollProcessing ? 'ANALYSING… · TAP TO STOP' : p?.brollError ? 'FAILED · TAP TO RETRY' : p?.brollNoTopics ? 'NO MATCH · TAP TO RETRY' : 'ON ✓ · TAP TO TURN OFF');
         toggle.className = p?.brollEnabled && p?.isRealVideo && !p?.brollProcessing && !p?.brollError && !p?.brollNoTopics
           ? 'px-4 py-2 rounded-lg emerald-cyan-btn text-slate-950 text-xs font-extrabold shadow cursor-pointer'
           : p?.brollEnabled && p?.isRealVideo && (p?.brollError || p?.brollNoTopics)
@@ -1246,10 +1271,10 @@
               : 'px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold shadow cursor-pointer';
       }
       if (status) status.textContent = !p?.isRealVideo
-        ? 'Upload a source video to enable this effect.'
+        ? 'Upload your own video to use B-Roll. The sample project cannot run this effect.'
         : (p.brollEnabled
-          ? (p.brollStatus || (p.brollProcessing ? 'Analysing spoken topics…' : 'B-ROLL ON · Topic-matched visuals will be added during export'))
-          : '✓ B-ROLL SKIPPED · Standard Shorts selected');
+          ? (p.brollStatus || (p.brollProcessing ? 'Analysing spoken topics… tap ON button to stop.' : 'B-ROLL ON · Topic-matched visuals will be added during export'))
+          : 'B-ROLL OFF · Standard Shorts selected');
     }
 
 
