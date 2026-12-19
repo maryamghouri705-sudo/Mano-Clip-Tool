@@ -348,7 +348,7 @@
                         </div>
                         <button id="brollEnabledToggle" type="button" onclick="toggleBrollEffect()" class="px-4 py-2 rounded-lg emerald-cyan-btn text-slate-950 text-xs font-extrabold shadow cursor-pointer">OFF</button>
                       </div>
-                      <p id="brollStatus" class="text-[11px] font-semibold text-slate-300">OFF · Standard Shorts</p>
+                      <p id="brollStatus" title="B-Roll status" class="text-[10px] leading-4 font-semibold text-slate-300 max-h-10 overflow-y-auto break-words">OFF · Standard Shorts</p>
                       <div id="brollProgressWrap" class="hidden mt-2 space-y-1">
                         <div class="flex items-center justify-between text-[10px] font-bold text-slate-300"><span id="brollProgressLabel">B-ROLL PREPARING</span><span id="brollProgressPercent">0%</span></div>
                         <div class="h-2 w-full rounded-full bg-slate-700 overflow-hidden"><div id="brollProgressFill" class="h-full rounded-full bg-amber-400 transition-all duration-300" style="width:0%"></div></div>
@@ -1024,7 +1024,10 @@
           };
           const coreURL = await toBlobURL(coreBase + '/ffmpeg-core.js', 'text/javascript');
           const wasmURL = await toBlobURL(coreBase + '/ffmpeg-core.wasm', 'application/wasm');
-          await ffmpeg.load({coreURL, wasmURL});
+          // GitHub Pages is cross-origin to jsDelivr. FFmpeg's helper worker
+          // must also be served from a same-origin blob URL, not loaded directly.
+          const classWorkerURL = await toBlobURL('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/worker.js', 'text/javascript');
+          await ffmpeg.load({coreURL, wasmURL, classWorkerURL});
           ffmpeg.on('progress', ({progress}) => {
             if (typeof brollFfmpegProgressHandler === 'function') {
               brollFfmpegProgressHandler(Math.max(0, Math.min(1, Number(progress) || 0)));
@@ -1317,11 +1320,15 @@
         toggle.style.cursor = 'pointer';
         toggle.className = 'px-4 py-2 rounded-lg text-xs font-extrabold shadow transition-colors';
       }
-      if (status) status.textContent = !p?.isRealVideo
-        ? 'Upload your own video to use B-Roll. The sample project cannot run this effect.'
-        : (p.brollEnabled
-          ? (p.brollStatus || (p.brollProcessing ? 'Analysing spoken topics… tap ON button to stop.' : 'B-ROLL ON · Topic-matched visuals will be added during export'))
-          : 'B-ROLL OFF · Standard Shorts selected');
+      if (status) {
+        const fullStatus = !p?.isRealVideo
+          ? 'Upload your own video to use B-Roll. The sample project cannot run this effect.'
+          : (p.brollEnabled
+            ? (p.brollStatus || (p.brollProcessing ? 'Analysing spoken topics… tap ON button to stop.' : 'B-ROLL ON · Topic-matched visuals will be added during export'))
+            : 'B-ROLL OFF · Standard Shorts selected');
+        status.textContent = fullStatus;
+        status.title = fullStatus;
+      }
       const progressWrap = document.getElementById('brollProgressWrap');
       const progressFill = document.getElementById('brollProgressFill');
       const progressLabel = document.getElementById('brollProgressLabel');
