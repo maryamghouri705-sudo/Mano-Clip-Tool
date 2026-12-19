@@ -1033,7 +1033,7 @@
         mono[i] = value / Math.max(1, channels.length);
       }
       onProgress('Listening for spoken topics… first use downloads a small speech model.');
-      const worker = new Worker('./whisper-worker.js');
+      const worker = new Worker('./whisper-worker.js?v=2');
       return await new Promise((resolve,reject)=>{
         const timer = setTimeout(()=>{worker.terminate();reject(new Error('Speech analysis took too long. Try a shorter video.'));}, 12*60*1000);
         worker.onmessage = event => {
@@ -1146,7 +1146,7 @@
         if (found > 0) {
           proj.brollError = false;
           proj.brollNoTopics = false;
-          proj.brollStatus = found + ' topic-matched visual(s) ready. Images are timed to the spoken sections; credits are included.';
+          proj.brollStatus = found + ' topic-matched visual(s) ready. Topics: ' + [...new Set(proj.brollItems.map(item=>item.query))].slice(0,4).join(' · ') + '. Images are timed to speech; credits are included.';
           workflow.broll = true;
           workflow.progress.broll = 100;
           setWorkflowStageProgress(proj, 'broll', 100);
