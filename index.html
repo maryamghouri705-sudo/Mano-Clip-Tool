@@ -1150,77 +1150,66 @@
       const isCurrentRun=()=>proj.brollEnabled&&proj.brollRunId===runId;
       if(!isCurrentRun()) return;
       proj.brollProcessing=true; proj.brollError=false; proj.brollNoTopics=false;
-      setWorkflowStageProgress(proj,'broll',5);
-      proj.brollStatus='Preparing free B-Roll visuals…'; proj.brollItems=[]; updateBrollStatus();
+      setWorkflowStageProgress(proj,'broll',8);
+      proj.brollStatus='Preparing B-Roll directly from your selected clips…'; proj.brollItems=[]; updateBrollStatus();
       try {
-        const durationText=String(proj.duration||'').trim();
-        const durationFromLabel=durationText.split(':').reduce((total,part)=>total*60+(Number(part)||0),0);
-        const sourceDuration=Number(proj.durationSeconds)||durationFromLabel;
-        let chunks=[];
-        if(sourceDuration>900) {
-          // Long source videos must not be fully decoded into browser memory.
-          // Use the already-created clip hooks/titles/captions to find matching
-          // free visuals instead of failing the entire B-Roll stage.
-          proj.brollStatus='Long video detected. Skipping full-video speech scan and matching free visuals from your selected clips…';
-          setWorkflowStageProgress(proj,'broll',30); updateBrollStatus();
-        } else {
-          chunks=await transcribeProjectForBroll(proj,(message,workerPercent)=>{
-            if(!isCurrentRun()) return;
-            proj.brollStatus=message;
-            const percent=Number.isFinite(Number(workerPercent))?Math.max(5,Math.min(80,Number(workerPercent))):Math.min(80,Math.max(10,Number(proj.workflow?.progress?.broll)||0)+2);
-            setWorkflowStageProgress(proj,'broll',percent); updateBrollStatus();
-          });
-        }
-        if(!isCurrentRun()) return;
-        proj.brollTranscript=chunks;
+        // Do not wait for a full-source audio recording or Whisper model.
+        // B-Roll should prepare from the already-created clip context immediately,
+        // which is especially important for silent ASMR gaming videos.
         const clips=Array.isArray(proj.clips)?proj.clips:[];
-        const projectContext=[proj.subtitle,proj.title,proj.description,proj.category,proj.gameTitle,...clips.flatMap(clip=>[clip.hook,clip.title,clip.topic,...(clip.lines||[]).map(line=>Array.isArray(line.words)?line.words.join(' '):(line.text||''))])].filter(Boolean).join(' ');
+        if(!clips.length) throw new Error('No selected clips found. Run Start Clipping first.');
+        const projectContext=[proj.subtitle,proj.title,proj.description,proj.category,proj.gameTitle,
+          ...clips.flatMap(clip=>[clip.hook,clip.title,clip.topic,
+            ...(clip.lines||[]).map(line=>Array.isArray(line.words)?line.words.join(' '):(line.text||''))])]
+          .filter(Boolean).join(' ');
         const fallbackQuery=brollSearchTerms(projectContext)||'video game gameplay';
-        let found=0; const searched=new Set();
+        let found=0;
+        const searched=new Set();
         for(let index=0;index<clips.length;index++) {
           if(!isCurrentRun()) return;
-          const clip=clips[index], start=Math.max(0,Number(clip.startSec)||0);
-          const end=Math.min(Number(proj.durationSeconds)||Infinity,Number(clip.endSec)||(start+(parseFloat(String(clip.duration||'30').split(':').pop())||30)));
-          const speech=chunks.filter(part=>{const stamp=Array.isArray(part.timestamp)?part.timestamp:[0,0];return Number(stamp[1])>start&&Number(stamp[0])<end&&String(part.text||'').trim();});
+          const clip=clips[index];
+          const start=Math.max(0,Number(clip.startSec)||0);
+          const end=Math.max(start+3,Number(clip.endSec)||(start+(parseFloat(String(clip.duration||'30').split(':').pop())||30)));
           const captionText=(clip.lines||[]).map(line=>Array.isArray(line.words)?line.words.join(' '):(line.text||'')).join(' ');
-          const clipContext=[clip.hook,clip.title,clip.topic,captionText,proj.subtitle,proj.title].filter(Boolean).join(' ');
-          const hasSpeech=speech.length>0, windowSize=8, maxWindows=3; let clipVisuals=0;
-          const windows=hasSpeech?Array.from({length:Math.max(1,Math.ceil(Math.max(1,end-start)/windowSize))},(_,i)=>start+i*windowSize):[start];
-          for(const windowStart of windows) {
+          const clipContext=[clip.hook,clip.title,clip.topic,captionText,proj.subtitle,proj.title,proj.gameTitle].filter(Boolean).join(' ');
+          const query=brollSearchTerms(clipContext)||fallbackQuery;
+          if(searched.has(query.toLowerCase())) continue;
+          searched.add(query.toLowerCase());
+          proj.brollStatus='Finding free gaming visuals for clip '+(index+1)+' of '+clips.length+': '+query;
+          setWorkflowStageProgress(proj, 'broll', Math.min(88, 18+Math.round((index/Math.max(1,clips.length))*65)));
+          updateBrollStatus();
+          try {
+            const asset=await findFreeBrollImage(query);
             if(!isCurrentRun()) return;
-            if(clipVisuals>=maxWindows) break;
-            const windowEnd=Math.min(end,windowStart+(hasSpeech?windowSize:Math.max(8,end-start)));
-            const matching=speech.filter(part=>{const stamp=Array.isArray(part.timestamp)?part.timestamp:[0,0];return Number(stamp[1])>windowStart&&Number(stamp[0])<windowEnd;});
-            const spokenText=matching.map(part=>part.text||'').join(' ');
-            const query=brollSearchTerms(spokenText||clipContext)||fallbackQuery;
-            if(searched.has(query.toLowerCase())) continue;
-            searched.add(query.toLowerCase());
-            proj.brollStatus=(hasSpeech?'Finding free visuals for: ':'No speech needed — finding gaming visuals: ')+query;
-            setWorkflowStageProgress(proj,'broll',Math.min(94,55+searched.size*5)); updateBrollStatus();
-            try {
-              const asset=await findFreeBrollImage(query); if(!isCurrentRun()) return; if(!asset) continue;
-              const showStart=Math.max(start,windowStart), showEnd=Math.min(end,Math.max(windowEnd,showStart+3));
-              proj.brollItems.push({...asset,query,startSec:showStart,endSec:showEnd,clipIndex:index}); found++; clipVisuals++;
-            } catch(searchError) { console.warn('B-Roll free image search skipped:',searchError); }
-          }
-          setWorkflowStageProgress(proj,'broll',Math.min(96,60+Math.round(((index+1)/Math.max(1,clips.length))*35)));
+            if(asset) {
+              proj.brollItems.push({...asset,query,startSec:start,endSec:Math.min(end,start+8),clipIndex:index});
+              found++;
+            }
+          } catch(searchError) { console.warn('B-Roll image search skipped:',searchError); }
         }
         if(!found&&isCurrentRun()) {
-          proj.brollStatus='Finding general free gaming visuals…'; setWorkflowStageProgress(proj,'broll',96); updateBrollStatus();
+          proj.brollStatus='Trying general free gaming visuals…';
+          setWorkflowStageProgress(proj,'broll',92); updateBrollStatus();
           const asset=await findFreeBrollImage('video game gameplay');
-          if(asset&&isCurrentRun()) {const firstClip=clips[0]||{},start=Math.max(0,Number(firstClip.startSec)||0),end=Number(firstClip.endSec)||(start+8);proj.brollItems.push({...asset,query:'video game gameplay',startSec:start,endSec:Math.max(start+3,end),clipIndex:0});found=1;}
+          if(asset&&isCurrentRun()) {
+            const first=clips[0], start=Math.max(0,Number(first.startSec)||0);
+            const end=Math.max(start+3,Number(first.endSec)||(start+8));
+            proj.brollItems.push({...asset,query:'video game gameplay',startSec:start,endSec:Math.min(end,start+8),clipIndex:0});
+            found=1;
+          }
         }
         if(!isCurrentRun()) return;
         proj.brollProcessing=false;
         const workflow=ensureWorkflowState(proj);
         if(found>0) {
           proj.brollError=false; proj.brollNoTopics=false;
-          proj.brollStatus=found+' free visual(s) ready. '+(chunks.length?'Matched using spoken topics and clip context.':'Matched using game/clip context because no speech was detected.')+' Wikimedia credits are included.';
+          proj.brollStatus=found+' free visual(s) ready. Matched directly from your selected clip/game context. Wikimedia credits are included.';
           workflow.broll=true; workflow.progress.broll=100; setWorkflowStageProgress(proj,'broll',100);
           if(workflow.stage===3) workflow.stage=4;
           showToast('B-Roll READY ✓ '+found+' free visual(s) prepared.');
         } else {
-          proj.brollNoTopics=true; proj.brollStatus='Wikimedia did not return a usable free image. Check internet, then turn B-Roll OFF and ON to retry.';
+          proj.brollNoTopics=true;
+          proj.brollStatus='No usable free image was returned. Check internet access and retry B-Roll.';
           workflow.broll=false; workflow.progress.broll=0; setWorkflowStageProgress(proj,'broll',0);
           showToast('No free image could be loaded. Check internet and retry B-Roll.',10000);
         }
