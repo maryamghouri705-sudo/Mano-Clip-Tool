@@ -976,6 +976,166 @@
         probe.load();
       }
     }
+
+    // Free automatic B-Roll: transcribe the uploaded video in-browser, then
+    // fetch reusable topic images from Wikimedia Commons (no API key).
+    function brollPlainText(value) {
+      return String(value || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ')
+        .replace(/&amp;/g, '&').replace(/\\s+/g, ' ').trim();
+    }
+
+    function brollSearchTerms(text) {
+      const stop = new Set(('about after again also another because before being between could every first from have here into just like make many more most much only other over said same some such than that them then there these they this those through time very what when where which while with would your you the and for are was were has had its our out not but can all any use using video clip sound moment listen watch').split(' '));
+      const words = brollPlainText(text).toLowerCase().match(/[a-z][a-z0-9-]{3,}/g) || [];
+      const counts = new Map();
+      words.forEach(word => { if (!stop.has(word)) counts.set(word, (counts.get(word) || 0) + 1); });
+      return [...counts.entries()].sort((a,b) => b[1]-a[1]).slice(0,5).map(x=>x[0]).join(' ');
+    }
+
+    async function transcribeProjectForBroll(proj, onProgress) {
+      if (!proj.sourceFile) throw new Error('Source video is missing.');
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) throw new Error('This browser does not support audio analysis.');
+      onProgress('Preparing video audio…');
+      const audioContext = new AudioContextClass();
+      let decoded;
+      try {
+        const bytes = await proj.sourceFile.arrayBuffer();
+        decoded = await audioContext.decodeAudioData(bytes.slice(0));
+      } finally {
+        if (audioContext.state !== 'closed') await audioContext.close();
+      }
+      const sampleRate = 16000;
+      const sourceRate = decoded.sampleRate;
+      const outputLength = Math.floor(decoded.length * sampleRate / sourceRate);
+      if (!outputLength) throw new Error('No audio track was found in this video.');
+      const mono = new Float32Array(outputLength);
+      const channels = Array.from({length: decoded.numberOfChannels}, (_,i)=>decoded.getChannelData(i));
+      for (let i=0;i<outputLength;i++) {
+        const sourceIndex = i * sourceRate / sampleRate;
+        const left = Math.floor(sourceIndex), mix = sourceIndex-left;
+        let value = 0;
+        for (const channel of channels) {
+          const a = channel[left] || 0, b = channel[Math.min(left+1, channel.length-1)] || 0;
+          value += a + (b-a)*mix;
+        }
+        mono[i] = value / Math.max(1, channels.length);
+      }
+      onProgress('Listening for spoken topics… first use downloads a small speech model.');
+      const worker = new Worker('./whisper-worker.js');
+      return await new Promise((resolve,reject)=>{
+        const timer = setTimeout(()=>{worker.terminate();reject(new Error('Speech analysis took too long. Try a shorter video.'));}, 12*60*1000);
+        worker.onmessage = event => {
+          const data = event.data || {};
+          if (data.type === 'progress') onProgress(data.detail || data.title || 'Analysing speech…');
+          if (data.type === 'result') { clearTimeout(timer); worker.terminate(); resolve(data.chunks || []); }
+          if (data.type === 'error') { clearTimeout(timer); worker.terminate(); reject(new Error(data.message || 'Speech analysis failed.')); }
+        };
+        worker.onerror = event => { clearTimeout(timer); worker.terminate(); reject(new Error(event.message || 'Speech model could not start.')); };
+        worker.postMessage({type:'transcribe',audio:mono,sampleRate,duration:decoded.duration},[mono.buffer]);
+      });
+    }
+
+    async function findFreeBrollImage(query) {
+      const params = new URLSearchParams({
+        action:'query', generator:'search', gsrsearch: query + ' filetype:bitmap',
+        gsrnamespace:'6', gsrlimit:'8', prop:'imageinfo',
+        iiprop:'url|extmetadata', iiurlwidth:'720', iiextmetadatafilter:'LicenseShortName|Artist|Attribution',
+        format:'json', origin:'*'
+      });
+      const response = await fetch('https://commons.wikimedia.org/w/api.php?' + params.toString());
+      if (!response.ok) throw new Error('Free image search is temporarily unavailable.');
+      const data = await response.json();
+      const pages = Object.values(data.query?.pages || {});
+      for (const page of pages) {
+        const info = page.imageinfo?.[0];
+        if (!info?.thumburl) continue;
+        const image = new Image();
+        image.crossOrigin = 'anonymous';
+        const loaded = await new Promise(resolve=>{
+          const timer=setTimeout(()=>resolve(false),10000);
+          image.onload=()=>{clearTimeout(timer);resolve(true);};
+          image.onerror=()=>{clearTimeout(timer);resolve(false);};
+          image.src=info.thumburl;
+        });
+        if (!loaded) continue;
+        const meta = info.extmetadata || {};
+        const license = brollPlainText(meta.LicenseShortName?.value || 'Free Commons license');
+        const artist = brollPlainText(meta.Artist?.value || meta.Attribution?.value || 'Wikimedia Commons contributor');
+        return {image,title:brollPlainText(page.title?.replace(/^File:/,'')),license,artist,pageUrl:info.descriptionurl};
+      }
+      return null;
+    }
+
+    async function prepareProjectBroll(proj) {
+      proj.brollProcessing = true;
+      proj.brollStatus = 'Preparing speech-matched B-Roll…';
+      proj.brollItems = [];
+      updateBrollStatus();
+      try {
+        const chunks = await transcribeProjectForBroll(proj, message=>{
+          proj.brollStatus = message;
+          updateBrollStatus();
+        });
+        proj.brollTranscript = chunks;
+        let found = 0;
+        for (let index=0; index<(proj.clips || []).length; index++) {
+          const clip = proj.clips[index];
+          const start = Math.max(0, Number(clip.startSec) || 0);
+          const end = Math.min(Number(proj.durationSeconds) || Infinity,
+            Number(clip.endSec) || (start + (parseFloat(String(clip.duration || '30').split(':').pop()) || 30)));
+          const spoken = chunks.filter(part=>{
+            const stamp = Array.isArray(part.timestamp) ? part.timestamp : [0,0];
+            return Number(stamp[1]) >= start && Number(stamp[0]) <= end;
+          }).map(part=>part.text || '').join(' ');
+          const captionText = (clip.lines || []).map(line=>(line.words || []).join(' ')).join(' ');
+          const query = brollSearchTerms(spoken || captionText || clip.hook || '');
+          if (!query) continue;
+          proj.brollStatus = 'Finding free visuals: ' + query;
+          updateBrollStatus();
+          try {
+            const asset = await findFreeBrollImage(query);
+            if (!asset) continue;
+            const clipDuration = Math.max(4, end-start);
+            const showStart = start + Math.min(3, clipDuration*0.3);
+            proj.brollItems.push({...asset,query,startSec:showStart,endSec:Math.min(end,showStart+3.5),clipIndex:index});
+            found++;
+          } catch (searchError) {
+            console.warn('B-Roll image search skipped:',searchError);
+          }
+        }
+        proj.brollProcessing = false;
+        proj.brollStatus = found
+          ? found + ' topic-matched free image(s) ready. Credits are included in the video.'
+          : 'No clear spoken topic found. Same-video cutaways will be used instead.';
+        updateBrollStatus();
+        showToast(found ? 'B-Roll ready: ' + found + ' topic-matched visual(s) found.' : 'No clear speech topics found; using the existing cutaway effect.');
+      } catch (error) {
+        proj.brollProcessing = false;
+        proj.brollStatus = 'Online topic search could not prepare: ' + (error.message || 'unknown error') + ' · using same-video cutaways.';
+        updateBrollStatus();
+        showToast('B-Roll will use the existing same-video effect. ' + (error.message || ''), 10000);
+      }
+    }
+
+    function drawBrollImageOverlay(ctx, item, width, height) {
+      if (!item?.image || !item.image.complete || !item.image.naturalWidth) return;
+      const boxW = width * 0.34, boxH = height * 0.20;
+      const x = width - boxW - width*0.045, y = height * 0.12;
+      ctx.save();
+      ctx.fillStyle = 'rgba(2,6,23,.92)';
+      ctx.fillRect(x-4,y-4,boxW+8,boxH+30);
+      ctx.drawImage(item.image,x,y,boxW,boxH);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold ' + Math.max(10,Math.round(width*0.014)) + 'px Arial';
+      ctx.textAlign = 'left';
+      ctx.fillText(('B-ROLL · ' + item.title).slice(0,52),x,y+boxH+17,boxW);
+      ctx.font = Math.max(8,Math.round(width*0.009)) + 'px Arial';
+      ctx.fillStyle = '#a7f3d0';
+      ctx.fillText((item.artist + ' · ' + item.license).slice(0,85),x,y+boxH+27,boxW);
+      ctx.restore();
+    }
+
     function toggleBrollEffect() {
       const p = getActiveProject();
       if (!p) return;
@@ -985,6 +1145,13 @@
       const p = getActiveProject();
       if (!p) return;
       p.brollEnabled = !!on && !!p.isRealVideo;
+      if (p.brollEnabled) {
+        prepareProjectBroll(p);
+      } else {
+        p.brollItems = [];
+        p.brollProcessing = false;
+        p.brollStatus = 'B-Roll is OFF.';
+      }
       const workflow = ensureWorkflowState(p);
       // Selecting ON/OFF does not complete this stage; the user confirms with Next.
       workflow.broll = false;
@@ -1008,7 +1175,9 @@
       }
       if (status) status.textContent = !p?.isRealVideo
         ? 'Upload a source video to enable this effect.'
-        : (p.brollEnabled ? '✓ B-ROLL READY · Same-video cutaways will be added during export' : '✓ B-ROLL SKIPPED · Standard Shorts selected');
+        : (p.brollEnabled
+          ? (p.brollStatus || (p.brollProcessing ? 'Analysing spoken topics…' : 'B-ROLL ON · Topic-matched visuals will be added during export'))
+          : '✓ B-ROLL SKIPPED · Standard Shorts selected');
     }
 
 
@@ -2112,11 +2281,15 @@
             }
             if (now - lastDrawAt >= frameInterval) {
               const elapsedForBroll = Math.max(0, sourceVideo.currentTime - sourceStartTime);
-              const showBroll = proj.isRealVideo && proj.brollEnabled && (elapsedForBroll % 15) >= 6 && (elapsedForBroll % 15) < 9;
+              const activeBrollImage = proj.isRealVideo && proj.brollEnabled
+                ? (proj.brollItems || []).find(item => sourceVideo.currentTime >= item.startSec && sourceVideo.currentTime <= item.endSec)
+                : null;
+              const showBroll = proj.isRealVideo && proj.brollEnabled && !activeBrollImage && (elapsedForBroll % 15) >= 6 && (elapsedForBroll % 15) < 9;
               const cutaway = brollVideos[0];
               if (showBroll && cutaway?.readyState >= 2) drawCover(cutaway, true);
               else if (showBroll) drawCover(sourceVideo, true);
               else drawCover(sourceVideo);
+              if (activeBrollImage) drawBrollImageOverlay(ctx, activeBrollImage, width, height);
               lastDrawAt = now;
               const elapsed = proj.isRealVideo
                 ? Math.max(0, sourceVideo.currentTime - sourceStartTime)
