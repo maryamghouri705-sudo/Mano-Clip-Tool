@@ -344,7 +344,7 @@
                       <div class="flex items-center justify-between gap-3">
                         <div>
                           <p class="text-xs font-extrabold text-white">B-ROLL EFFECT</p>
-                          <p class="text-[10px] text-slate-400">Automatic topic-matched free visuals</p>
+                          <p class="text-[10px] text-slate-400">Multilingual speech-matched free visuals</p>
                         </div>
                         <button id="brollEnabledToggle" type="button" onclick="toggleBrollEffect()" class="px-4 py-2 rounded-lg emerald-cyan-btn text-slate-950 text-xs font-extrabold shadow cursor-pointer">OFF</button>
                       </div>
@@ -353,7 +353,7 @@
                         <div class="flex items-center justify-between text-[10px] font-bold text-slate-300"><span id="brollProgressLabel">B-ROLL PREPARING</span><span id="brollProgressPercent">0%</span></div>
                         <div class="h-2 w-full rounded-full bg-slate-700 overflow-hidden"><div id="brollProgressFill" class="h-full rounded-full bg-amber-400 transition-all duration-300" style="width:0%"></div></div>
                       </div>
-                      <p class="text-[10px] text-slate-400">Free visuals are added to exported clips. Original video audio is kept once, without a second playback.</p>
+                      <p class="text-[10px] text-slate-400">Visuals are matched to spoken words in supported languages. Unmatched topics are not replaced with random images.</p>
                     </div>
         </div>
 
@@ -1000,11 +1000,11 @@
     }
 
     function brollSearchTerms(text) {
-      const stop = new Set(('about above after again also although another around because before being below between both came can could did does doing down during each either every few for from further had has have having here hers herself him himself his how into itself just more most much must near nor not once only other our ours out over own same she should some such than that the their theirs them themselves then there these they this those through too under until upon very was were what whatever when where which while who whom whose why will with would you your yours yourself yourselves youre thats theres').split(' '));
-      const words = brollPlainText(text).toLowerCase().match(/[a-z][a-z0-9-]{2,}/g) || [];
+      const stop = new Set(('about above after again also although another around because before being below between both came can could did does doing down during each either every few for from further had has have having here hers herself him himself his how into itself just more most much must near nor not once only other our ours out over own same she should some such than that the their theirs them themselves then there these they this those through too under until upon very was were what whatever when where which while who whom whose why will with would you your yours yourself yourselves youre thats theres the and are was were hai hain ho ka ki ke ko se mein main par per aur ek aik ye yeh woh is us this that with for from you your the to of a an or but as at by on in it we they he she i me my our unka unki unke haiں ہیں تھا تھی تھے اور ایک یہ وہ اس اُس کے کی کا کو میں پر سے تک نہ نہیں جو بھی کیا کیسے کیوں کب کہاں').split(' '));
+      const words = brollPlainText(text).toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}'’-]{1,}/gu) || [];
       const seen = new Set();
-      const useful = words.filter(word => !stop.has(word) && !seen.has(word) && (seen.add(word), true));
-      return useful.slice(0,5).join(' ');
+      const useful = words.filter(word => word.length > 2 && !stop.has(word) && !seen.has(word) && (seen.add(word), true));
+      return useful.slice(0,7).join(' ');
     }
 
     // Free browser-native B-Roll audio capture. No FFmpeg, API key, paid service,
@@ -1129,7 +1129,7 @@
 
     async function findFreeBrollImage(query, excludedImageKeys = new Set()) {
       const cleanQuery=String(query||'video game gameplay').trim()||'video game gameplay';
-      const candidates=[...new Set([cleanQuery,cleanQuery+' video game','video game gameplay','gaming keyboard controller','computer gaming setup'])];
+      const candidates=[...new Set([cleanQuery,cleanQuery+' photo'])];
       const loadImage=async(url)=>{
         if(!url) return null;
         const image=new Image();
@@ -1173,21 +1173,7 @@
           }
         } catch(openverseError) { console.warn('Openverse search unavailable:',openverseError); }
       }
-      // Last-resort browser image loading: no API fetch, no API key, no JSON endpoint.
-      // These openly licensed Unsplash gaming/technology photos keep B-Roll usable
-      // when external search APIs are blocked by the network or browser.
-      const directFallbacks=[
-        {url:'https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=900&q=80',title:'Gaming esports setup'},
-        {url:'https://images.unsplash.com/photo-1593305841991-05c297ba4575?auto=format&fit=crop&w=900&q=80',title:'Gaming computer setup'},
-        {url:'https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=900&q=80',title:'Video game controller'}
-      ];
-      for(const item of directFallbacks) {
-        try {
-          if(excludedImageKeys.has(item.url)) continue;
-          const image=await loadImage(item.url);
-          if(image) return {image,imageKey:item.url,title:item.title,license:'Unsplash License',artist:'Unsplash contributor',pageUrl:'https://unsplash.com/license'};
-        } catch(imageError) { console.warn('Direct free B-Roll image unavailable:',imageError); }
-      }
+      // Never substitute an unrelated stock gaming image for the spoken topic.
       return null;
     }
 
@@ -1198,16 +1184,18 @@
       setWorkflowStageProgress(proj,'broll',8);
       proj.brollStatus='Preparing B-Roll directly from your selected clips…'; proj.brollItems=[]; updateBrollStatus();
       try {
-        // Do not wait for a full-source audio recording or Whisper model.
-        // B-Roll should prepare from the already-created clip context immediately,
-        // which is especially important for silent ASMR gaming videos.
+        // First transcribe the source audio with multilingual Whisper. This lets
+        // Urdu, English and other supported speech drive the visual search instead
+        // of guessing from the project title or repeating generic gaming pictures.
         const clips=Array.isArray(proj.clips)?proj.clips:[];
         if(!clips.length) throw new Error('No selected clips found. Run Start Clipping first.');
-        const projectContext=[proj.subtitle,proj.title,proj.description,proj.category,proj.gameTitle,
-          ...clips.flatMap(clip=>[clip.hook,clip.title,clip.topic,
-            ...(clip.lines||[]).map(line=>Array.isArray(line.words)?line.words.join(' '):(line.text||''))])]
-          .filter(Boolean).join(' ');
-        const fallbackQuery=brollSearchTerms(projectContext)||'video game gameplay';
+        const transcriptChunks=await transcribeProjectForBroll(proj,(message,pct)=>{
+          if(!isCurrentRun()) return;
+          proj.brollStatus=message;
+          setWorkflowStageProgress(proj,'broll',Math.min(78,Number(pct)||8));
+          updateBrollStatus();
+        });
+        if(!isCurrentRun()) return;
         let found=0;
         const usedImageKeys=new Set();
         for(let index=0;index<clips.length;index++) {
@@ -1215,47 +1203,42 @@
           const clip=clips[index];
           const start=Math.max(0,Number(clip.startSec)||0);
           const end=Math.max(start+3,Number(clip.endSec)||(start+(parseFloat(String(clip.duration||'30').split(':').pop())||30)));
+          const spoken=(transcriptChunks||[]).filter(item=>{
+            const stamp=Array.isArray(item.timestamp)?item.timestamp:[0,0];
+            return Number(stamp[1])>start && Number(stamp[0])<end;
+          }).map(item=>item.text||'').join(' ');
           const captionText=(clip.lines||[]).map(line=>Array.isArray(line.words)?line.words.join(' '):(line.text||'')).join(' ');
-          const clipContext=[clip.hook,clip.title,clip.topic,captionText,proj.subtitle,proj.title,proj.gameTitle].filter(Boolean).join(' ');
-          const query=brollSearchTerms(clipContext)||fallbackQuery;
-          // Similar captions still need separate B-Roll visuals for each clip.
-          proj.brollStatus='Finding free gaming visuals for clip '+(index+1)+' of '+clips.length+': '+query;
-          setWorkflowStageProgress(proj, 'broll', Math.min(88, 18+Math.round((index/Math.max(1,clips.length))*65)));
+          const clipContext=spoken||captionText||[clip.hook,clip.title,clip.topic].filter(Boolean).join(' ');
+          const query=brollSearchTerms(clipContext);
+          if(!query) {
+            proj.brollStatus='No spoken topic found for clip '+(index+1)+'. No unrelated image will be inserted.';
+            continue;
+          }
+          proj.brollStatus='Finding a visual for clip '+(index+1)+' of '+clips.length+': '+query;
+          setWorkflowStageProgress(proj,'broll',Math.min(94,80+Math.round((index/Math.max(1,clips.length))*14)));
           updateBrollStatus();
           try {
             const asset=await findFreeBrollImage(query,usedImageKeys);
             if(!isCurrentRun()) return;
             if(asset) {
               if(asset.imageKey) usedImageKeys.add(asset.imageKey);
-              proj.brollItems.push({...asset,query,startSec:start,endSec:end,clipIndex:index});
+              proj.brollItems.push({...asset,query,spokenText:clipContext,startSec:start,endSec:end,clipIndex:index});
               found++;
             }
-          } catch(searchError) { console.warn('B-Roll image search skipped:',searchError); }
-        }
-        if(!found&&isCurrentRun()) {
-          proj.brollStatus='Trying general free gaming visuals…';
-          setWorkflowStageProgress(proj,'broll',92); updateBrollStatus();
-          const asset=await findFreeBrollImage('video game gameplay',usedImageKeys);
-          if(asset&&isCurrentRun()) {
-            const first=clips[0], start=Math.max(0,Number(first.startSec)||0);
-            const end=Math.max(start+3,Number(first.endSec)||(start+30));
-            if(asset.imageKey) usedImageKeys.add(asset.imageKey);
-            proj.brollItems.push({...asset,query:'video game gameplay',startSec:start,endSec:end,clipIndex:0});
-            found=1;
-          }
+          } catch(searchError) { console.warn('Topic-matched B-Roll search skipped:',searchError); }
         }
         if(!isCurrentRun()) return;
         proj.brollProcessing=false;
         const workflow=ensureWorkflowState(proj);
         if(found>0) {
           proj.brollError=false; proj.brollNoTopics=false;
-          proj.brollStatus=found+' free visual(s) loaded and ready to be placed on exported clips. Preview playback is unchanged.';
+          proj.brollStatus=found+' topic-matched visual(s) loaded from the spoken audio. Unmatched clips are left without unrelated images.';
           workflow.broll=true; workflow.progress.broll=100; setWorkflowStageProgress(proj,'broll',100);
           if(workflow.stage===3) workflow.stage=4;
-          showToast('B-Roll READY ✓ '+found+' free visual(s) prepared.');
+          showToast('B-Roll READY ✓ '+found+' topic-matched visual(s) prepared.');
         } else {
           proj.brollNoTopics=true;
-          proj.brollStatus='No usable free image was returned. Check internet access and retry B-Roll.';
+          proj.brollStatus='No topic-matched image was found. No unrelated gaming image was inserted. Check internet or try another clip.';
           workflow.broll=false; workflow.progress.broll=0; setWorkflowStageProgress(proj,'broll',0);
           showToast('No free image could be loaded. Check internet and retry B-Roll.',10000);
         }
