@@ -713,6 +713,7 @@
     // =========================================================================
     const state = {
       activeProjectId: 'proj-001',
+      pendingUploadProgress: null,
       selectedClipIdx: 0,
       captionStyle: 'hormozi',
       clipLengthSec: 30,
@@ -905,6 +906,8 @@
       const input = event?.target;
       const file = input?.files?.[0];
       if (!file) return;
+      state.pendingUploadProgress = 10;
+      updateWorkflowProgress();
 
       // Clear the picker immediately so selecting the same file again also works.
       if (input) input.value = '';
@@ -940,6 +943,8 @@
           };
           const timer = setTimeout(() => finish(new Error('Video check timed out. Try a smaller MP4 or WebM file.')), 30000);
           probe.onloadedmetadata = () => {
+            state.pendingUploadProgress = 85;
+            updateWorkflowProgress();
             if (!Number.isFinite(probe.duration) || probe.duration <= 0 || !probe.videoWidth || !probe.videoHeight) {
               finish(new Error('The selected file does not contain a readable video track.'));
             } else finish();
@@ -966,13 +971,18 @@
         closeNewProjectModal();
         state.projects.unshift(newProj);
         renderProjectsGrid();
+        state.pendingUploadProgress = null;
         openStudioForProject(newProj.id, false);
         showToast('Video uploaded and checked successfully.');
       } catch (err) {
+        state.pendingUploadProgress = null;
+        updateWorkflowProgress();
         URL.revokeObjectURL(objectUrl);
         console.error('Video upload error:', err);
         showToast(err.message || 'Could not open this video. Please try another file.', 10000);
       } finally {
+        state.pendingUploadProgress = null;
+        updateWorkflowProgress();
         probe.removeAttribute('src');
         probe.load();
       }
@@ -1164,6 +1174,7 @@
       const workflow = ensureWorkflowState(p);
       // Selecting ON/OFF does not complete this stage; the user confirms with Next.
       workflow.broll = false;
+      workflow.progress.broll = 0;
       workflow.render = false;
       workflow.renderError = false;
       updateBrollStatus();
@@ -1233,7 +1244,9 @@
     function setWorkflowStageProgress(proj, key, percent) {
       if (!proj) return;
       const w = ensureWorkflowState(proj);
-      w.progress[key] = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+      const nextPercent = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+      if (w.progress[key] === nextPercent) return;
+      w.progress[key] = nextPercent;
       updateWorkflowProgress();
     }
 
@@ -1347,7 +1360,8 @@
       stages.forEach((stage, index) => {
         const pill = document.getElementById(stage.id);
         if (!pill) return;
-        const done = !!workflow[stage.key];
+        const pendingVideo = stage.key === 'video' && Number.isFinite(state.pendingUploadProgress);
+        const done = pendingVideo ? false : !!workflow[stage.key];
         const active = !done && (
           index === 0 ||
           (index === 1 && workflow.video) ||
@@ -1360,7 +1374,7 @@
         pill.className = 'flex items-center gap-1.5 text-xs font-semibold ' +
           (done ? 'text-emerald-400' : failed ? 'text-rose-300' : active ? 'text-white font-bold' : 'text-slate-500');
         if (icon) {
-          const pct = Math.max(0, Math.min(99, Number(workflow.progress?.[stage.key]) || 0));
+          const pct = Math.max(0, Math.min(99, pendingVideo ? state.pendingUploadProgress : (Number(workflow.progress?.[stage.key]) || 0)));
           const running = !done && !failed && pct > 0;
           icon.className = 'w-7 h-7 rounded-full flex items-center justify-center text-[8px] font-black tabular-nums transition-all duration-200 ' +
             (done ? 'bg-emerald-500 text-slate-950' : failed ? 'bg-rose-500/20 border border-rose-400 text-rose-300' : running || active ? 'border-2 border-cyan-400 bg-cyan-500/10 text-cyan-200' : 'border border-slate-600 text-slate-500');
