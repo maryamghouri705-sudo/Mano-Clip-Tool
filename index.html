@@ -495,6 +495,7 @@
                   <div id="workflowStageButtons" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-1.5"></div>
                   <button id="workflowNextBtn" type="button" onclick="advanceWorkflowStage()" class="w-full px-3 py-2 rounded-lg emerald-cyan-btn text-slate-950 text-xs font-black shadow cursor-pointer">Next ›</button>
                   <p id="workflowStageHelp" class="text-[10px] leading-relaxed text-slate-300">Upload a video to begin. Complete each stage, then press Next.</p>
+                  <div id="editingReport" class="hidden rounded-lg border border-emerald-400/30 bg-emerald-950/20 p-2 text-[10px] leading-relaxed text-emerald-200"></div>
                 </div>
         
 
@@ -1252,6 +1253,31 @@
       next.classList.toggle('opacity-40',next.disabled); next.classList.toggle('cursor-not-allowed',next.disabled);
     }
 
+    function applyEditingStage(proj) {
+      if (!proj || !proj.isRealVideo || !Array.isArray(proj.clips) || !proj.clips.length) {
+        showToast('Editing cannot be applied yet. Please create Viral Clips first.');
+        return false;
+      }
+      const ratio = document.getElementById('aspectRatioSelect')?.value || '9:16';
+      const subject = document.getElementById('subjectTrackSelect')?.value || 'Center Crop';
+      const quality = document.getElementById('qualitySelect')?.value || '1080p';
+      const zoom = Math.max(1, Math.min(1.4, Number(document.getElementById('zoomLevelSelect')?.value || 1)));
+      proj.editSettings = { ratio, subject, quality, zoom, appliedAt: Date.now() };
+      const hasCaptions = proj.clips.some(clip => Array.isArray(clip.lines) && clip.lines.length);
+      const report = document.getElementById('editingReport');
+      if (report) {
+        report.classList.remove('hidden');
+        report.innerHTML = '<div class="font-extrabold text-emerald-300 mb-1">✓ EDITING APPLIED</div>' +
+          '<div>✓ Frame / crop: ' + ratio + '</div>' +
+          '<div>✓ Subject framing: ' + subject + '</div>' +
+          '<div>✓ Export quality: ' + quality + '</div>' +
+          '<div>✓ Zoom: ' + zoom.toFixed(2) + 'x</div>' +
+          '<div>' + (hasCaptions ? '✓ Existing caption overlays will be included' : '• Captions: no transcript captions are available in these clips yet') + '</div>' +
+          '<div class="mt-1 text-emerald-300 font-bold">Settings saved and will be used when rendering.</div>';
+      }
+      return true;
+    }
+
     function goWorkflowStage(index) {
       const p=getActiveProject(); if(!p) return;
       const w=ensureWorkflowState(p);
@@ -1270,7 +1296,8 @@
         if(!w.clips) { showToast('Please run Start Clipping and wait for Viral Clips ✓.'); return; }
         w.stage=2;
       } else if(w.stage===2) {
-        w.edit=true; w.stage=3; showToast('Editing confirmed ✓');
+        if (!applyEditingStage(p)) return;
+        w.edit=true; w.stage=3; showToast('Editing applied ✓ Settings saved for export.');
       } else if(w.stage===3) {
         if (p.brollEnabled && p.brollProcessing) {
           showToast('Please wait. B-Roll visuals are still being prepared.');
@@ -1992,7 +2019,7 @@
     }
 
     async function scanSubjectFocus(source, now) {
-      const mode = document.getElementById('subjectTrackSelect')?.value || 'Center Crop';
+      const mode = proj.editSettings?.subject || document.getElementById('subjectTrackSelect')?.value || 'Center Crop';
       if (!source || source.readyState < 2 || mode === 'Center Crop') { focusX = 0.5; focusY = 0.5; return; }
       if (mode === 'Face Tracking') {
         if (!('FaceDetector' in window)) { focusX = 0.5; focusY = 0.5; return; }
@@ -2054,8 +2081,8 @@
       if (!proj) return false;
       const clip = proj.clips[idx] || proj.clips[0];
       const previewVideo = document.getElementById('realVideoElement');
-      const quality = document.getElementById('qualitySelect')?.value || '1080p';
-      const ratio = document.getElementById('aspectRatioSelect')?.value || '9:16';
+      const quality = proj.editSettings?.quality || document.getElementById('qualitySelect')?.value || '1080p';
+      const ratio = proj.editSettings?.ratio || document.getElementById('aspectRatioSelect')?.value || '9:16';
       const dimensions = {
         '720p': { '9:16':[720,1280], '1:1':[720,720], '16:9':[1280,720] },
         '1080p': { '9:16':[1080,1920], '1:1':[1080,1080], '16:9':[1920,1080] },
@@ -2241,7 +2268,7 @@
             if (proj.isRealVideo && source.readyState >= 2) {
               const sw = source.videoWidth || 1, sh = source.videoHeight || 1;
               const baseScale = Math.max(width / sw, height / sh);
-              const zoomFactor = Math.max(1, Math.min(1.4, Number(document.getElementById('zoomLevelSelect')?.value || 1))) * (cutaway ? 1.16 : 1);
+              const zoomFactor = Math.max(1, Math.min(1.4, Number(proj.editSettings?.zoom ?? document.getElementById('zoomLevelSelect')?.value ?? 1))) * (cutaway ? 1.16 : 1);
               const cw = (width / baseScale) / zoomFactor;
               const ch = (height / baseScale) / zoomFactor;
               const sx = Math.max(0, Math.min(sw - cw, focusX * sw - cw / 2));
