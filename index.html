@@ -349,6 +349,10 @@
                         <button id="brollEnabledToggle" type="button" onclick="toggleBrollEffect()" class="px-4 py-2 rounded-lg emerald-cyan-btn text-slate-950 text-xs font-extrabold shadow cursor-pointer">OFF</button>
                       </div>
                       <p id="brollStatus" class="text-[11px] font-semibold text-slate-300">OFF · Standard Shorts</p>
+                      <div id="brollProgressWrap" class="hidden mt-2 space-y-1">
+                        <div class="flex items-center justify-between text-[10px] font-bold text-slate-300"><span id="brollProgressLabel">B-ROLL PREPARING</span><span id="brollProgressPercent">0%</span></div>
+                        <div class="h-2 w-full rounded-full bg-slate-700 overflow-hidden"><div id="brollProgressFill" class="h-full rounded-full bg-amber-400 transition-all duration-300" style="width:0%"></div></div>
+                      </div>
                       <p class="text-[10px] text-slate-400">Uses spoken English topics and free Wikimedia images. Original audio stays unchanged.</p>
                     </div>
         </div>
@@ -1004,15 +1008,32 @@
     }
 
     async function transcribeProjectForBroll(proj, onProgress) {
-      if (!proj.sourceFile) throw new Error('Source video is missing.');
+      if (!proj.sourceFile && !proj.videoUrl) throw new Error('Source video is missing. Please upload the video again.');
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextClass) throw new Error('This browser does not support audio analysis.');
-      onProgress('Preparing video audio…');
+      onProgress('Preparing video audio…', 5);
       const audioContext = new AudioContextClass();
       let decoded;
       try {
-        const bytes = await proj.sourceFile.arrayBuffer();
+        let bytes;
+        try {
+          // Read the original File first; if Chrome has revoked its file reference,
+          // read the still-live upload Blob through its object URL instead.
+          if (proj.sourceFile) bytes = await proj.sourceFile.arrayBuffer();
+        } catch (fileReadError) {
+          bytes = null;
+        }
+        if (!bytes && proj.videoUrl) {
+          const response = await fetch(proj.videoUrl);
+          if (!response.ok) throw new Error('The uploaded video is no longer readable. Please upload it again.');
+          bytes = await response.arrayBuffer();
+        }
+        if (!bytes) throw new Error('The uploaded video could not be read. Please upload it again.');
+        onProgress('Reading audio track…', 8);
         decoded = await audioContext.decodeAudioData(bytes.slice(0));
+      } catch (audioError) {
+        const detail = audioError?.message || 'Unknown audio read error';
+        throw new Error('Could not read the video audio track (' + detail + '). Try re-uploading the video as MP4 with H.264 video and AAC audio.');
       } finally {
         if (audioContext.state !== 'closed') await audioContext.close();
       }
@@ -1038,7 +1059,7 @@
         const timer = setTimeout(()=>{worker.terminate();reject(new Error('Speech analysis took too long. Try a shorter video.'));}, 12*60*1000);
         worker.onmessage = event => {
           const data = event.data || {};
-          if (data.type === 'progress') onProgress(data.detail || data.title || 'Analysing speech…');
+          if (data.type === 'progress') onProgress(data.detail || data.title || 'Analysing speech…', data.percent);
           if (data.type === 'result') { clearTimeout(timer); worker.terminate(); resolve(data.chunks || []); }
           if (data.type === 'error') { clearTimeout(timer); worker.terminate(); reject(new Error(data.message || 'Speech analysis failed.')); }
         };
@@ -1089,10 +1110,13 @@
       proj.brollItems = [];
       updateBrollStatus();
       try {
-        const chunks = await transcribeProjectForBroll(proj, message=>{
+        const chunks = await transcribeProjectForBroll(proj, (message, workerPercent)=>{
           if (!isCurrentRun()) return;
           proj.brollStatus = message;
-          setWorkflowStageProgress(proj, 'broll', Math.min(55, Math.max(10, Number(proj.workflow?.progress?.broll) || 0) + 2));
+          const percent = Number.isFinite(Number(workerPercent))
+            ? 10 + Math.round(Math.max(0, Math.min(100, Number(workerPercent))) * 0.48)
+            : Math.min(58, Math.max(10, Number(proj.workflow?.progress?.broll) || 0) + 2);
+          setWorkflowStageProgress(proj, 'broll', percent);
           updateBrollStatus();
         });
         if (!isCurrentRun()) return;
@@ -1129,7 +1153,7 @@
             if (!query || searched.has(query.toLowerCase())) continue;
             searched.add(query.toLowerCase());
             proj.brollStatus = 'Matching spoken topic: ' + query;
-            setWorkflowStageProgress(proj, 'broll', Math.min(94, 60 + Math.round((index / Math.max(1,clips.length))*20) + clipVisuals*4));
+            setWorkflowStageProgress(proj, 'broll', Math.min(94, 60 + searched.size * 4));
             updateBrollStatus();
             try {
               const asset = await findFreeBrollImage(query);
@@ -1210,10 +1234,8 @@
         updateBrollStatus();
         return;
       }
-      if (p.brollEnabled && (p.brollError || p.brollNoTopics)) {
-        setBrollEnabled(true); // Retry a failed or unmatched analysis.
-        return;
-      }
+      // This control is a true ON/OFF switch in every state. After a failure,
+      // switch OFF, then ON again to start a fresh retry.
       setBrollEnabled(!p.brollEnabled);
     }
     function setBrollEnabled(on) {
@@ -1265,7 +1287,7 @@
         // Keep the control clickable so users can always switch an active analysis OFF.
         toggle.disabled = !p;
         toggle.setAttribute('aria-pressed', p?.brollEnabled ? 'true' : 'false');
-        toggle.textContent = !p?.brollEnabled || !p?.isRealVideo ? 'OFF' : (p?.brollProcessing ? 'ANALYSING… · TAP TO STOP' : p?.brollError ? 'FAILED · TAP TO RETRY' : p?.brollNoTopics ? 'NO MATCH · TAP TO RETRY' : 'ON ✓ · TAP TO TURN OFF');
+        toggle.textContent = !p?.brollEnabled || !p?.isRealVideo ? 'OFF' : (p?.brollProcessing ? 'ANALYSING… · TAP TO TURN OFF' : p?.brollError ? 'FAILED · TAP TO TURN OFF' : p?.brollNoTopics ? 'NO MATCH · TAP TO TURN OFF' : 'ON ✓ · TAP TO TURN OFF');
         toggle.className = p?.brollEnabled && p?.isRealVideo && !p?.brollProcessing && !p?.brollError && !p?.brollNoTopics
           ? 'px-4 py-2 rounded-lg emerald-cyan-btn text-slate-950 text-xs font-extrabold shadow cursor-pointer'
           : p?.brollEnabled && p?.isRealVideo && (p?.brollError || p?.brollNoTopics)
@@ -1279,6 +1301,19 @@
         : (p.brollEnabled
           ? (p.brollStatus || (p.brollProcessing ? 'Analysing spoken topics… tap ON button to stop.' : 'B-ROLL ON · Topic-matched visuals will be added during export'))
           : 'B-ROLL OFF · Standard Shorts selected');
+      const progressWrap = document.getElementById('brollProgressWrap');
+      const progressFill = document.getElementById('brollProgressFill');
+      const progressLabel = document.getElementById('brollProgressLabel');
+      const progressPercent = document.getElementById('brollProgressPercent');
+      const progress = Math.max(0, Math.min(100, Number(p?.workflow?.progress?.broll) || 0));
+      if (progressWrap) progressWrap.classList.toggle('hidden', !p?.brollEnabled);
+      if (progressFill) {
+        progressFill.style.width = progress + '%';
+        progressFill.className = 'h-full rounded-full transition-all duration-300 ' +
+          (p?.brollError || p?.brollNoTopics ? 'bg-rose-400' : progress >= 100 ? 'bg-emerald-400' : 'bg-amber-400');
+      }
+      if (progressLabel) progressLabel.textContent = p?.brollError ? 'B-ROLL FAILED' : p?.brollNoTopics ? 'NO MATCH FOUND' : p?.brollProcessing ? 'B-ROLL IN PROGRESS' : progress >= 100 ? 'B-ROLL READY' : 'B-ROLL STATUS';
+      if (progressPercent) progressPercent.textContent = progress + '%';
     }
 
 
