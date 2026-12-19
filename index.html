@@ -1153,12 +1153,24 @@
       setWorkflowStageProgress(proj,'broll',5);
       proj.brollStatus='Preparing free B-Roll visuals…'; proj.brollItems=[]; updateBrollStatus();
       try {
-        const chunks=await transcribeProjectForBroll(proj,(message,workerPercent)=>{
-          if(!isCurrentRun()) return;
-          proj.brollStatus=message;
-          const percent=Number.isFinite(Number(workerPercent))?Math.max(5,Math.min(80,Number(workerPercent))):Math.min(80,Math.max(10,Number(proj.workflow?.progress?.broll)||0)+2);
-          setWorkflowStageProgress(proj,'broll',percent); updateBrollStatus();
-        });
+        const durationText=String(proj.duration||'').trim();
+        const durationFromLabel=durationText.split(':').reduce((total,part)=>total*60+(Number(part)||0),0);
+        const sourceDuration=Number(proj.durationSeconds)||durationFromLabel;
+        let chunks=[];
+        if(sourceDuration>900) {
+          // Long source videos must not be fully decoded into browser memory.
+          // Use the already-created clip hooks/titles/captions to find matching
+          // free visuals instead of failing the entire B-Roll stage.
+          proj.brollStatus='Long video detected. Skipping full-video speech scan and matching free visuals from your selected clips…';
+          setWorkflowStageProgress(proj,'broll',30); updateBrollStatus();
+        } else {
+          chunks=await transcribeProjectForBroll(proj,(message,workerPercent)=>{
+            if(!isCurrentRun()) return;
+            proj.brollStatus=message;
+            const percent=Number.isFinite(Number(workerPercent))?Math.max(5,Math.min(80,Number(workerPercent))):Math.min(80,Math.max(10,Number(proj.workflow?.progress?.broll)||0)+2);
+            setWorkflowStageProgress(proj,'broll',percent); updateBrollStatus();
+          });
+        }
         if(!isCurrentRun()) return;
         proj.brollTranscript=chunks;
         const clips=Array.isArray(proj.clips)?proj.clips:[];
