@@ -1361,7 +1361,7 @@
         const pill = document.getElementById(stage.id);
         if (!pill) return;
         const pendingVideo = stage.key === 'video' && Number.isFinite(state.pendingUploadProgress);
-        const done = pendingVideo ? false : !!workflow[stage.key];
+        const done = pendingVideo ? false : (!!workflow[stage.key] || Number(workflow.progress?.[stage.key]) >= 100);
         const active = !done && (
           index === 0 ||
           (index === 1 && workflow.video) ||
