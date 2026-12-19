@@ -1110,16 +1110,22 @@
           }
           await new Promise((resolve, reject) => {
             const timeout = setTimeout(() => reject(new Error('Audio capture timed out for selected clip ' + (index + 1) + '.')), Math.max(45000, (clipEnd - clipStart) * 1000 + 20000));
+            const cleanup = () => {
+              clearTimeout(timeout);
+              video.removeEventListener('timeupdate', check);
+              video.removeEventListener('ended', finish);
+              video.removeEventListener('error', fail);
+              if (playbackTimer) { clearInterval(playbackTimer); playbackTimer = null; }
+            };
+            const finish = () => { cleanup(); resolve(); };
+            const fail = () => { cleanup(); reject(new Error('Video playback stopped during selected clip audio capture.')); };
             const check = () => {
               const elapsed = Math.max(0, video.currentTime - clipStart);
               onProgress('Reading selected clip ' + (index + 1) + ' of ' + clips.length + '… ' + Math.floor(Math.min(elapsed, clipEnd - clipStart)) + 's / ' + Math.floor(clipEnd - clipStart) + 's', 8 + Math.round(((index + elapsed / Math.max(1, clipEnd - clipStart)) / clips.length) * 24));
-              if (video.currentTime >= clipEnd - 0.08 || video.ended) { clearTimeout(timeout); resolve(); }
+              if (video.currentTime >= clipEnd - 0.08 || video.ended) finish();
             };
             playbackTimer = setInterval(check, 250);
             video.addEventListener('timeupdate', check);
-            const cleanup = () => { video.removeEventListener('timeupdate', check); if (playbackTimer) { clearInterval(playbackTimer); playbackTimer = null; } };
-            const finish = () => { cleanup(); resolve(); };
-            const fail = () => { cleanup(); reject(new Error('Video playback stopped during selected clip audio capture.')); };
             video.addEventListener('ended', finish, { once: true });
             video.addEventListener('error', fail, { once: true });
             check();
