@@ -1127,7 +1127,7 @@
       }
     }
 
-    async function findFreeBrollImage(query) {
+    async function findFreeBrollImage(query, excludedImageKeys = new Set()) {
       const cleanQuery=String(query||'video game gameplay').trim()||'video game gameplay';
       const candidates=[...new Set([cleanQuery,cleanQuery+' video game','video game gameplay','gaming keyboard controller','computer gaming setup'])];
       const loadImage=async(url)=>{
@@ -1151,9 +1151,11 @@
             const data=await response.json();
             for(const page of Object.values(data.query?.pages||{})) {
               const info=page.imageinfo?.[0]; if(!info?.thumburl) continue;
+              const imageKey=info.thumburl;
+              if(excludedImageKeys.has(imageKey)) continue;
               const image=await loadImage(info.thumburl); if(!image) continue;
               const meta=info.extmetadata||{};
-              return {image,title:brollPlainText(page.title?.replace(/^File:/,'')),license:brollPlainText(meta.LicenseShortName?.value||'Free Commons license'),artist:brollPlainText(meta.Artist?.value||meta.Attribution?.value||'Wikimedia Commons contributor'),pageUrl:info.descriptionurl};
+              return {image,imageKey,title:brollPlainText(page.title?.replace(/^File:/,'')),license:brollPlainText(meta.LicenseShortName?.value||'Free Commons license'),artist:brollPlainText(meta.Artist?.value||meta.Attribution?.value||'Wikimedia Commons contributor'),pageUrl:info.descriptionurl};
             }
           }
         } catch(commonsError) { console.warn('Wikimedia search unavailable; trying Openverse:',commonsError); }
@@ -1164,8 +1166,10 @@
           if(!response.ok) continue;
           const data=await response.json();
           for(const item of (data.results||[])) {
-            const image=await loadImage(item.thumbnail||item.url); if(!image) continue;
-            return {image,title:brollPlainText(item.title||searchQuery),license:brollPlainText(item.license||'Openly licensed'),artist:brollPlainText(item.creator||'Openverse contributor'),pageUrl:item.foreign_landing_url||item.url};
+            const imageUrl=item.thumbnail||item.url;
+            if(!imageUrl||excludedImageKeys.has(imageUrl)) continue;
+            const image=await loadImage(imageUrl); if(!image) continue;
+            return {image,imageKey:imageUrl,title:brollPlainText(item.title||searchQuery),license:brollPlainText(item.license||'Openly licensed'),artist:brollPlainText(item.creator||'Openverse contributor'),pageUrl:item.foreign_landing_url||item.url};
           }
         } catch(openverseError) { console.warn('Openverse search unavailable:',openverseError); }
       }
@@ -1179,8 +1183,9 @@
       ];
       for(const item of directFallbacks) {
         try {
+          if(excludedImageKeys.has(item.url)) continue;
           const image=await loadImage(item.url);
-          if(image) return {image,title:item.title,license:'Unsplash License',artist:'Unsplash contributor',pageUrl:'https://unsplash.com/license'};
+          if(image) return {image,imageKey:item.url,title:item.title,license:'Unsplash License',artist:'Unsplash contributor',pageUrl:'https://unsplash.com/license'};
         } catch(imageError) { console.warn('Direct free B-Roll image unavailable:',imageError); }
       }
       return null;
@@ -1204,7 +1209,7 @@
           .filter(Boolean).join(' ');
         const fallbackQuery=brollSearchTerms(projectContext)||'video game gameplay';
         let found=0;
-        const searched=new Set();
+        const usedImageKeys=new Set();
         for(let index=0;index<clips.length;index++) {
           if(!isCurrentRun()) return;
           const clip=clips[index];
@@ -1213,16 +1218,16 @@
           const captionText=(clip.lines||[]).map(line=>Array.isArray(line.words)?line.words.join(' '):(line.text||'')).join(' ');
           const clipContext=[clip.hook,clip.title,clip.topic,captionText,proj.subtitle,proj.title,proj.gameTitle].filter(Boolean).join(' ');
           const query=brollSearchTerms(clipContext)||fallbackQuery;
-          if(searched.has(query.toLowerCase())) continue;
-          searched.add(query.toLowerCase());
+          // Similar captions still need separate B-Roll visuals for each clip.
           proj.brollStatus='Finding free gaming visuals for clip '+(index+1)+' of '+clips.length+': '+query;
           setWorkflowStageProgress(proj, 'broll', Math.min(88, 18+Math.round((index/Math.max(1,clips.length))*65)));
           updateBrollStatus();
           try {
-            const asset=await findFreeBrollImage(query);
+            const asset=await findFreeBrollImage(query,usedImageKeys);
             if(!isCurrentRun()) return;
             if(asset) {
-              proj.brollItems.push({...asset,query,startSec:start,endSec:Math.min(end,start+8),clipIndex:index});
+              if(asset.imageKey) usedImageKeys.add(asset.imageKey);
+              proj.brollItems.push({...asset,query,startSec:start,endSec:end,clipIndex:index});
               found++;
             }
           } catch(searchError) { console.warn('B-Roll image search skipped:',searchError); }
@@ -1230,11 +1235,12 @@
         if(!found&&isCurrentRun()) {
           proj.brollStatus='Trying general free gaming visuals…';
           setWorkflowStageProgress(proj,'broll',92); updateBrollStatus();
-          const asset=await findFreeBrollImage('video game gameplay');
+          const asset=await findFreeBrollImage('video game gameplay',usedImageKeys);
           if(asset&&isCurrentRun()) {
             const first=clips[0], start=Math.max(0,Number(first.startSec)||0);
-            const end=Math.max(start+3,Number(first.endSec)||(start+8));
-            proj.brollItems.push({...asset,query:'video game gameplay',startSec:start,endSec:Math.min(end,start+8),clipIndex:0});
+            const end=Math.max(start+3,Number(first.endSec)||(start+30));
+            if(asset.imageKey) usedImageKeys.add(asset.imageKey);
+            proj.brollItems.push({...asset,query:'video game gameplay',startSec:start,endSec:end,clipIndex:0});
             found=1;
           }
         }
@@ -2622,7 +2628,11 @@
               const preparedBroll = proj.isRealVideo && proj.brollEnabled
                 ? ((proj.brollItems || []).find(item => Number(item.clipIndex) === idx) || (proj.brollItems || [])[0] || null)
                 : null;
-              const activeBrollImage = preparedBroll && elapsedForBroll >= 1 && elapsedForBroll < 9
+              // Keep B-Roll visible in sync with the export timeline: 15%-85%
+              // of each clip, scaled to the actual clip duration.
+              const brollWindowStart = duration * 0.15;
+              const brollWindowEnd = duration * 0.85;
+              const activeBrollImage = preparedBroll && elapsedForBroll >= brollWindowStart && elapsedForBroll < brollWindowEnd
                 ? preparedBroll : null;
               drawCover(sourceVideo);
               if (activeBrollImage) drawBrollImageOverlay(ctx, activeBrollImage, width, height);
