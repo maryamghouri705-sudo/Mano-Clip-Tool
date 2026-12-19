@@ -1124,16 +1124,24 @@
         proj.brollStatus = found
           ? found + ' topic-matched free image(s) ready. Credits are included in the video.'
           : 'No clear spoken topic found. Same-video cutaways will be used instead.';
+        const workflow = ensureWorkflowState(proj);
+        workflow.broll = true;
+        workflow.progress.broll = 100;
+        if (workflow.stage === 3) workflow.stage = 4;
         updateBrollStatus();
         updateWorkflowProgress();
-        showToast(found ? 'B-Roll ready: ' + found + ' topic-matched visual(s) found.' : 'No clear speech topics found; using the existing cutaway effect.');
+        showToast(found ? 'B-Roll READY ✓ ' + found + ' topic-matched visual(s) found. Moving to Rendering.' : 'B-Roll READY ✓ No clear speech topics; same-video cutaways will be used. Moving to Rendering.');
       } catch (error) {
         proj.brollProcessing = false;
         setWorkflowStageProgress(proj, 'broll', 100);
         proj.brollStatus = 'Online topic search could not prepare: ' + (error.message || 'unknown error') + ' · using same-video cutaways.';
+        const workflow = ensureWorkflowState(proj);
+        workflow.broll = true;
+        workflow.progress.broll = 100;
+        if (workflow.stage === 3) workflow.stage = 4;
         updateBrollStatus();
         updateWorkflowProgress();
-        showToast('B-Roll preparation finished with fallback. ' + (error.message || ''), 10000);
+        showToast('B-Roll finished with fallback ✓ Moving to Rendering. ' + (error.message || ''), 10000);
       }
     }
 
@@ -1164,23 +1172,32 @@
       const p = getActiveProject();
       if (!p) return;
       p.brollEnabled = !!on && !!p.isRealVideo;
+      const workflow = ensureWorkflowState(p);
+      workflow.broll = false;
+      workflow.progress.broll = 0;
+      workflow.render = false;
+      workflow.renderError = false;
       if (p.brollEnabled) {
-        prepareProjectBroll(p);
+        p.brollItems = [];
+        p.brollProcessing = true;
+        p.brollStatus = 'Starting B-Roll analysis…';
       } else {
         p.brollItems = [];
         p.brollProcessing = false;
         p.brollStatus = 'B-Roll is OFF.';
       }
-      const workflow = ensureWorkflowState(p);
-      // Selecting ON/OFF does not complete this stage; the user confirms with Next.
-      workflow.broll = false;
-      workflow.progress.broll = 0;
-      workflow.render = false;
-      workflow.renderError = false;
       updateBrollStatus();
       updateWorkflowProgress();
-      if (p.brollEnabled) showToast('B-Roll analysis started. Free topic visuals are being prepared…');
-      else showToast('B-Roll skipped ✓ Standard video export selected.');
+      if (p.brollEnabled) {
+        showToast('B-Roll analysis started. Wait for READY ✓; no Next confirmation will be needed.');
+        prepareProjectBroll(p);
+      } else {
+        workflow.broll = true;
+        workflow.progress.broll = 100;
+        showToast('B-Roll skipped ✓ Standard video export selected.');
+        if (workflow.stage === 3) workflow.stage = 4;
+        updateWorkflowProgress();
+      }
     }
     function updateBrollStatus() {
       const p = getActiveProject();
@@ -1188,10 +1205,12 @@
       const status = document.getElementById('brollStatus');
       if (toggle) {
         toggle.disabled = !p?.isRealVideo;
-        toggle.textContent = p?.brollEnabled && p?.isRealVideo ? 'ON ✓' : 'OFF';
-        toggle.className = p?.brollEnabled && p?.isRealVideo
+        toggle.textContent = !p?.brollEnabled || !p?.isRealVideo ? 'OFF' : (p?.brollProcessing ? 'ANALYSING…' : 'READY ✓');
+        toggle.className = p?.brollEnabled && p?.isRealVideo && !p?.brollProcessing
           ? 'px-4 py-2 rounded-lg emerald-cyan-btn text-slate-950 text-xs font-extrabold shadow cursor-pointer'
-          : 'px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold shadow cursor-pointer';
+          : p?.brollEnabled && p?.isRealVideo
+            ? 'px-4 py-2 rounded-lg border border-amber-400/60 bg-amber-500/15 text-amber-200 text-xs font-extrabold shadow cursor-wait'
+            : 'px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold shadow cursor-pointer';
       }
       if (status) status.textContent = !p?.isRealVideo
         ? 'Upload a source video to enable this effect.'
@@ -1270,8 +1289,8 @@
       const messages = [
         w.video ? 'Video uploaded ✓ Press Next to start Viral Clips.' : 'Step 1: Upload your video. The app will show ✓ when it is ready.',
         w.clips ? 'Viral clips are ready ✓ Press Next to move to Editing.' : 'Step 2: Choose your clip settings and press Start Clipping. Wait for the ready confirmation.',
-        w.edit ? 'Editing confirmed ✓ Press Next to move to B-Roll.' : 'Step 3: Adjust captions, framing, quality and other editing controls. When finished, press Next to confirm Editing.',
-        w.broll ? 'B-Roll stage confirmed ✓ Press Next to move to Rendering.' : 'Step 4: Turn B-Roll ON or leave it OFF to skip. Then press Next to confirm this stage.',
+        w.edit ? 'Editing applied ✓ The report above lists the saved export settings. Press Next to open B-Roll.' : 'Step 3: Press Editing to apply your framing, quality and zoom settings and display the completion report.',
+        w.broll ? 'B-Roll ready ✓ The workflow has moved to Rendering automatically.' : 'Step 4: Turn B-Roll ON and wait for READY ✓. It will move to Rendering automatically, or turn it OFF to skip.',
         w.render ? 'Rendering complete ✓ Your Shorts have been exported.' : 'Step 5: Press Start Rendering to export your Shorts.'
       ];
       help.textContent = messages[w.stage] || messages[0];
@@ -1326,12 +1345,20 @@
       if (!w.clips) { showToast('Please create Viral Clips first.'); return; }
       w.stage = 2;
       updateWorkflowProgress();
-      if (w.edit) { showToast('Editing settings are already applied.'); return; }
+      // Always rebuild and reveal the report, even if this project was edited earlier.
+      const report = document.getElementById('editingReport');
+      if (report) {
+        report.classList.remove('hidden');
+        report.innerHTML = '<div class="font-extrabold text-cyan-200">EDITING · APPLYING SETTINGS…</div>';
+      }
       if (!(await applyEditingStage(p))) return;
       w.edit = true;
       w.progress.edit = 100;
       updateWorkflowProgress();
-      showToast('Editing applied ✓ Settings saved for rendering.');
+      if (report) {
+        report.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      showToast('Editing applied ✓ Report is shown in Workflow Steps.');
     }
 
     async function advanceWorkflowStage() {
