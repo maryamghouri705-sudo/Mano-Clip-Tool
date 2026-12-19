@@ -1,4 +1,4 @@
-// Mano Clip Tool: run Whisper away from the page UI thread.
+// Mano Clip Tool: run compact Whisper in short sections to keep browser memory stable.
 let transcriberPromise = null;
 
 async function getTranscriber() {
@@ -25,25 +25,58 @@ self.onmessage = async (event) => {
   if (message.type !== 'transcribe') return;
 
   try {
-    self.postMessage({ type: 'progress', percent: 18, title: 'Loading compact speech model…', detail: 'The first use downloads a small model into your browser cache' });
     const transcriber = await getTranscriber();
-    self.postMessage({ type: 'progress', percent: 38, title: 'Listening to the full video…', detail: 'Speech is processed in short overlapping sections' });
-
     const audio = message.audio instanceof Float32Array
       ? message.audio
       : new Float32Array(message.audio);
-    const result = await transcriber(audio, {
-      sampling_rate: message.sampleRate || 16000,
-      chunk_length_s: 20,
-      stride_length_s: 4,
-      return_timestamps: true
-    });
+    const sampleRate = message.sampleRate || 16000;
+    const duration = Number(message.duration) || audio.length / sampleRate;
+    const sectionSeconds = 25;
+    const overlapSeconds = 2;
+    const hopSamples = Math.max(1, Math.round((sectionSeconds - overlapSeconds) * sampleRate));
+    const sectionSamples = Math.round(sectionSeconds * sampleRate);
+    const chunks = [];
+    const totalSections = Math.max(1, Math.ceil(audio.length / hopSamples));
+    let lastText = '';
 
-    const chunks = (result && result.chunks) ? result.chunks : [];
-    if (!chunks.length && result && result.text) {
-      chunks.push({ timestamp: [0, message.duration || 0], text: result.text });
+    for (let offset = 0, section = 0; offset < audio.length; offset += hopSamples, section++) {
+      const end = Math.min(audio.length, offset + sectionSamples);
+      const sectionAudio = audio.subarray(offset, end);
+      self.postMessage({
+        type: 'progress',
+        percent: Math.min(96, Math.round((section / totalSections) * 96)),
+        detail: 'Listening to speech section ' + (section + 1) + ' of ' + totalSections + '…'
+      });
+
+      const result = await transcriber(sectionAudio, {
+        sampling_rate: sampleRate,
+        chunk_length_s: 20,
+        stride_length_s: 4,
+        return_timestamps: true
+      });
+
+      let sectionChunks = (result && result.chunks) ? result.chunks : [];
+      if (!sectionChunks.length && result && result.text) {
+        sectionChunks = [{ timestamp: [0, (end - offset) / sampleRate], text: result.text }];
+      }
+      for (const item of sectionChunks) {
+        const stamp = Array.isArray(item.timestamp) ? item.timestamp : [0, (end - offset) / sampleRate];
+        const localStart = Number(stamp[0]) || 0;
+        const localEnd = Number(stamp[1]) || localStart + 2;
+        const text = String(item.text || '').trim();
+        if (!text) continue;
+        const normalized = text.toLowerCase().replace(/\s+/g, ' ');
+        const absoluteStart = offset / sampleRate + localStart;
+        const absoluteEnd = Math.min(duration, offset / sampleRate + Math.max(localStart + 0.2, localEnd));
+        if (absoluteEnd <= absoluteStart) continue;
+        if (normalized === lastText && chunks.length && absoluteStart < chunks[chunks.length - 1].timestamp[1] + 1) continue;
+        chunks.push({ timestamp: [absoluteStart, absoluteEnd], text });
+        lastText = normalized;
+      }
     }
-    self.postMessage({ type: 'result', chunks, duration: message.duration || 0 });
+
+    self.postMessage({ type: 'progress', percent: 100, detail: 'Speech topics identified. Preparing matching visuals…' });
+    self.postMessage({ type: 'result', chunks, duration });
   } catch (error) {
     self.postMessage({
       type: 'error',
