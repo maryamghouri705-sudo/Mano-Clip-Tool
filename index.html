@@ -349,6 +349,7 @@
                         <button id="brollEnabledToggle" type="button" onclick="toggleBrollEffect()" class="px-4 py-2 rounded-lg emerald-cyan-btn text-slate-950 text-xs font-extrabold shadow cursor-pointer">OFF</button>
                       </div>
                       <p id="brollStatus" title="B-Roll status" class="text-[10px] leading-4 font-semibold text-slate-300 max-h-10 overflow-y-auto break-words">OFF · Standard Shorts</p>
+                      <div id="brollCompletionReport" class="hidden rounded-lg border border-emerald-400/30 bg-emerald-950/20 p-2 text-[10px] leading-relaxed text-emerald-200" aria-live="polite"></div>
                       <div id="brollProgressWrap" class="hidden mt-2 space-y-1">
                         <div class="flex items-center justify-between text-[10px] font-bold text-slate-300"><span id="brollProgressLabel">B-ROLL PREPARING</span><span id="brollProgressPercent">0%</span></div>
                         <div class="h-2 w-full rounded-full bg-slate-700 overflow-hidden"><div id="brollProgressFill" class="h-full rounded-full bg-amber-400 transition-all duration-300" style="width:0%"></div></div>
@@ -1307,8 +1308,10 @@
           proj.brollError=false; proj.brollNoTopics=false;
           proj.brollStatus=found+' topic-matched visual(s) loaded from the spoken audio. Unmatched clips are left without unrelated images.';
           workflow.broll=true; workflow.progress.broll=100; setWorkflowStageProgress(proj,'broll',100);
-          if(workflow.stage===3) workflow.stage=4;
-          showToast('B-Roll READY ✓ '+found+' topic-matched visual(s) prepared.');
+          // Once Editing is confirmed, successful B-Roll completion unlocks and
+          // selects Rendering even if the workflow stage index was left behind.
+          if(workflow.edit && workflow.stage <= 3) workflow.stage=4;
+          showToast('B-Roll COMPLETED · OK ✓ '+found+' visual(s) prepared. Rendering is now unlocked.');
         } else {
           proj.brollNoTopics=true;
           proj.brollStatus='No topic-matched image was found. No unrelated gaming image was inserted. Check internet or try another clip.';
@@ -1443,6 +1446,14 @@
         status.textContent = fullStatus;
         status.title = fullStatus;
       }
+      const completionReport = document.getElementById('brollCompletionReport');
+      if (completionReport) {
+        const ready = !!(p?.brollEnabled && !p?.brollProcessing && !p?.brollError && !p?.brollNoTopics && p?.workflow?.broll && (p?.brollItems || []).length);
+        completionReport.classList.toggle('hidden', !ready);
+        completionReport.innerHTML = ready
+          ? '<div class="font-extrabold text-emerald-300 mb-1">✓ B-ROLL COMPLETED · OK</div><div>✓ '+(p.brollItems.length)+' clip-specific visual(s) prepared.</div><div>✓ Completion confirmed. Next stage: Rendering.</div>'
+          : '';
+      }
       const progressWrap = document.getElementById('brollProgressWrap');
       const progressFill = document.getElementById('brollProgressFill');
       const progressLabel = document.getElementById('brollProgressLabel');
@@ -1534,7 +1545,11 @@
       ];
       help.textContent = messages[w.stage] || messages[0];
       next.textContent = w.stage === 4 ? (w.render ? '✓ Rendered' : 'Start Rendering ›') : 'Next: '+['Select Video','Viral Clips','Editing','B-Roll','Rendering'][w.stage+1]+' ›';
-      next.disabled = (w.stage===0 && !w.video) || (w.stage===1 && !w.clips) || (w.stage===4 && !!w.render) || (w.stage===4 && !!w.rendering);
+      const activeProject = getActiveProject();
+      const waitingForBroll = w.stage===3 && !!activeProject?.brollEnabled &&
+        (!!activeProject?.brollProcessing || !w.broll || !(activeProject?.brollItems || []).length);
+      next.disabled = (w.stage===0 && !w.video) || (w.stage===1 && !w.clips) ||
+        waitingForBroll || (w.stage===4 && !!w.render) || (w.stage===4 && !!w.rendering);
       next.classList.toggle('opacity-40',next.disabled); next.classList.toggle('cursor-not-allowed',next.disabled);
     }
 
