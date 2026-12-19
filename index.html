@@ -1262,7 +1262,7 @@
       const unlocked = [true, !!w.video, !!w.clips, !!w.edit, !!w.broll];
       host.innerHTML = names.map((name,i) => {
         const done = !!w[keys[i]], active = w.stage === i, disabled = !unlocked[i];
-        return '<button type="button" onclick="goWorkflowStage('+i+')" '+(disabled?'disabled':'')+
+        return '<button type="button" onclick="'+(i===2?'startEditingStage()':'goWorkflowStage('+i+')')+'" '+(disabled?'disabled':'')+
           ' class="px-2.5 py-2 rounded-lg border text-[10px] sm:text-xs font-extrabold transition '+
           (done?'bg-emerald-500/15 border-emerald-400/50 text-emerald-300':active?'bg-cyan-500/15 border-cyan-400/60 text-white':'bg-slate-800/70 border-slate-700 text-slate-400')+
           (disabled?' opacity-40 cursor-not-allowed':' cursor-pointer hover:border-cyan-300')+'">'+(done?'✓ ':'')+name+'</button>';
@@ -1320,6 +1320,20 @@
       w.stage=index; updateWorkflowProgress();
     }
 
+    async function startEditingStage() {
+      const p = getActiveProject(); if (!p) return;
+      const w = ensureWorkflowState(p);
+      if (!w.clips) { showToast('Please create Viral Clips first.'); return; }
+      w.stage = 2;
+      updateWorkflowProgress();
+      if (w.edit) { showToast('Editing settings are already applied.'); return; }
+      if (!(await applyEditingStage(p))) return;
+      w.edit = true;
+      w.progress.edit = 100;
+      updateWorkflowProgress();
+      showToast('Editing applied ✓ Settings saved for rendering.');
+    }
+
     async function advanceWorkflowStage() {
       const p=getActiveProject(); if(!p) return;
       const w=ensureWorkflowState(p);
@@ -1330,8 +1344,12 @@
         if(!w.clips) { showToast('Please run Start Clipping and wait for Viral Clips ✓.'); return; }
         w.stage=2;
       } else if(w.stage===2) {
-        if (!(await applyEditingStage(p))) return;
-        w.edit=true; w.progress.edit=100; w.stage=3; showToast('Editing applied ✓ Settings saved for export.');
+        if (!w.edit) {
+          if (!(await applyEditingStage(p))) return;
+          w.edit = true;
+          w.progress.edit = 100;
+        }
+        w.stage=3; showToast('Editing confirmed ✓ Moving to B-Roll.');
       } else if(w.stage===3) {
         if (p.brollEnabled && p.brollProcessing) {
           showToast('Please wait. B-Roll visuals are still being prepared.');
