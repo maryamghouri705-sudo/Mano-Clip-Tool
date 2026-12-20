@@ -1001,56 +1001,11 @@
     }
 
     function brollSearchTerms(text) {
-      // Convert common Urdu, Roman Urdu and English spoken topics into clear
-      // English image-search concepts. Search the earliest meaningful topic
-      // in each speech window instead of sending a noisy seven-word sentence.
-      const source = brollPlainText(text).toLowerCase();
-      const topicMap = [
-        {query:'human heart anatomy medical illustration',words:['دل','قلب','heart','dil','qalb']},
-        {query:'human brain anatomy medical illustration',words:['دماغ','مغز','brain','dimaag','dimagh','maghz']},
-        {query:'human tongue anatomy close up',words:['زبان','tongue','zaban']},
-        {query:'human ear anatomy illustration',words:['کان','ear','kaan']},
-        {query:'human bones skeleton anatomy',words:['ہڈی','ہڈیاں','ہڈیوں','bones','bone','skeleton','haddi','haddiyan']},
-        {query:'colorful wild birds photography',words:['پرندہ','پرندے','پرندوں','چڑیا','طوطا','کبوتر','bird','birds','parinda','parinday','chirya','tota','kabootar']},
-        {query:'fresh food meal photography',words:['کھانا','خوراک','غذا','کھانے','food','meal','dish','khana','ghiza','khurak']},
-        {query:'fresh vegetables food photography',words:['سبزی','سبزیاں','سبزیوں','vegetable','vegetables','sabzi','sabziyan']},
-        {query:'fresh fruit photography',words:['پھل','پھلوں','fruit','fruits','phal']},
-        {query:'chicken meat food photography',words:['مرغی','چکن','chicken','murghi','murghi']},
-        {query:'fish underwater photography',words:['مچھلی','مچھلیاں','fish','machli','machhli']},
-        {query:'cat animal photography',words:['بلی','cat','cats','billi']},
-        {query:'dog animal photography',words:['کتا','کتے','dog','dogs','kutta','kutte']},
-        {query:'tree forest nature photography',words:['درخت','درختوں','tree','trees','forest','darakht']},
-        {query:'ocean sea waves photography',words:['سمندر','دریا','پانی','ocean','sea','river','water','samandar','darya','pani']},
-        {query:'car automobile photography',words:['گاڑی','کار','car','cars','vehicle','gari']},
-        {query:'football soccer action photography',words:['فٹبال','football','soccer','footballer']},
-        {query:'mobile phone smartphone photography',words:['موبائل','فون','mobile','phone','smartphone']},
-        {query:'computer laptop technology photography',words:['کمپیوٹر','لیپ ٹاپ','computer','laptop']},
-        {query:'human eye anatomy illustration',words:['آنکھ','آنکھیں','eye','eyes','aankh','ankhen']}
-      ];
-      const positions=[];
-      for(const topic of topicMap) {
-        let first=-1;
-        for(const word of topic.words) {
-          let at=-1;
-          const escaped=word.replace(/[.*+?^${}()|[\]\\]/g,'\\          if(/[\u0600-\u06FF]/.test(word)) at=source.indexOf(word);
-          else {
-            const escaped=word.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-            const match=new RegExp('(^|[^\\p{L}\\p{N}])'+escaped+'(?=$|[^\\p{L}\\p{N}])','u').exec(source);
-            if(match) at=match.index;
-          }');
-          const match=new RegExp('(^|[^\\p{L}\\p{N}])'+escaped+'(?=$|[^\\p{L}\\p{N}])','u').exec(source);
-          if(match) at=match.index;
-          if(at>=0&&(first<0||at<first)) first=at;
-        }
-        if(first>=0) positions.push({at:first,query:topic.query});
-      }
-      positions.sort((a,b)=>a.at-b.at);
-      if(positions.length) return positions[0].query;
       const stop = new Set(('about above after again also although another around because before being below between both came can could did does doing down during each either every few for from further had has have having here hers herself him himself his how into itself just more most much must near nor not once only other our ours out over own same she should some such than that the their theirs them themselves then there these they this those through too under until upon very was were what whatever when where which while who whom whose why will with would you your yours yourself yourselves youre thats theres the and are was were hai hain ho ka ki ke ko se mein main par per aur ek aik ye yeh woh is us this that with for from you your the to of a an or but as at by on in it we they he she i me my our unka unki unke haiں ہیں تھا تھی تھے اور ایک یہ وہ اس اُس کے کی کا کو میں پر سے تک نہ نہیں جو بھی کیا کیسے کیوں کب کہاں').split(' '));
-      const words = source.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]{1,}/gu) || [];
+      const words = brollPlainText(text).toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}'’-]{1,}/gu) || [];
       const seen = new Set();
       const useful = words.filter(word => word.length > 2 && !stop.has(word) && !seen.has(word) && (seen.add(word), true));
-      return useful.slice(0,4).join(' ');
+      return useful.slice(0,7).join(' ');
     }
 
     // Free browser-native B-Roll audio capture. No FFmpeg, API key, paid service,
@@ -1377,16 +1332,16 @@
         } else {
           proj.brollNoTopics=true;
           proj.brollStatus='No topic-matched image was found. No unrelated gaming image was inserted. Check internet or try another clip.';
-          workflow.broll=false; workflow.progress.broll=100; setWorkflowStageProgress(proj,'broll',100);
-          showToast('B-Roll search finished, but no matching free visual loaded. Check internet and retry.',10000);
+          workflow.broll=false; workflow.progress.broll=0; setWorkflowStageProgress(proj,'broll',0);
+          showToast('No free image could be loaded. Check internet and retry B-Roll.',10000);
         }
         updateBrollStatus(); updateWorkflowProgress();
       } catch(error) {
         if(!isCurrentRun()) return;
         proj.brollProcessing=false; proj.brollError=true;
         proj.brollStatus='B-Roll could not prepare: '+(error.message||'unknown error')+'. Turn OFF and ON to retry.';
-        const workflow=ensureWorkflowState(proj); workflow.broll=false; workflow.progress.broll=100;
-        setWorkflowStageProgress(proj,'broll',100); updateBrollStatus(); updateWorkflowProgress();
+        const workflow=ensureWorkflowState(proj); workflow.broll=false; workflow.progress.broll=0;
+        setWorkflowStageProgress(proj,'broll',0); updateBrollStatus(); updateWorkflowProgress();
         showToast('B-Roll failed: '+(error.message||'unknown error')+'. Not marked ready.',10000);
       }
     }
