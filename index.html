@@ -1332,16 +1332,21 @@
         } else {
           proj.brollNoTopics=true;
           proj.brollStatus='No topic-matched image was found. No unrelated gaming image was inserted. Check internet or try another clip.';
-          workflow.broll=false; workflow.progress.broll=0; setWorkflowStageProgress(proj,'broll',0);
-          showToast('No free image could be loaded. Check internet and retry B-Roll.',10000);
+          workflow.broll=false;
+          // Keep the completed search at its final non-success value. Do not
+          // animate the bar backwards to 0; Next remains available to skip.
+          workflow.progress.broll=Math.max(94,Number(workflow.progress.broll)||0);
+          setWorkflowStageProgress(proj,'broll',workflow.progress.broll);
+          showToast('Search finished, but no matching free image was found. Press Next to skip B-Roll and continue.',10000);
         }
         updateBrollStatus(); updateWorkflowProgress();
       } catch(error) {
         if(!isCurrentRun()) return;
         proj.brollProcessing=false; proj.brollError=true;
         proj.brollStatus='B-Roll could not prepare: '+(error.message||'unknown error')+'. Turn OFF and ON to retry.';
-        const workflow=ensureWorkflowState(proj); workflow.broll=false; workflow.progress.broll=0;
-        setWorkflowStageProgress(proj,'broll',0); updateBrollStatus(); updateWorkflowProgress();
+        const workflow=ensureWorkflowState(proj); workflow.broll=false;
+        workflow.progress.broll=Math.max(94,Number(workflow.progress.broll)||0);
+        setWorkflowStageProgress(proj,'broll',workflow.progress.broll); updateBrollStatus(); updateWorkflowProgress();
         showToast('B-Roll failed: '+(error.message||'unknown error')+'. Not marked ready.',10000);
       }
     }
@@ -1482,7 +1487,7 @@
         progressFill.className = 'h-full rounded-full transition-all duration-300 ' +
           (p?.brollError || p?.brollNoTopics ? 'bg-rose-400' : progress >= 100 ? 'bg-emerald-400' : 'bg-amber-400');
       }
-      if (progressLabel) progressLabel.textContent = p?.brollError ? 'B-ROLL FAILED' : p?.brollNoTopics ? 'NO MATCH FOUND' : p?.brollProcessing ? 'B-ROLL IN PROGRESS' : progress >= 100 ? 'B-ROLL READY' : 'B-ROLL STATUS';
+      if (progressLabel) progressLabel.textContent = p?.brollError ? 'B-ROLL FAILED · NEXT TO SKIP' : p?.brollNoTopics ? 'NO MATCH · NEXT TO SKIP' : p?.brollProcessing ? 'B-ROLL IN PROGRESS' : progress >= 100 ? 'B-ROLL READY' : 'B-ROLL STATUS';
       if (progressPercent) progressPercent.textContent = progress + '%';
     }
 
@@ -1564,7 +1569,7 @@
       next.textContent = w.stage === 4 ? (w.render ? '✓ Rendered' : 'Start Rendering ›') : 'Next: '+['Select Video','Viral Clips','Editing','B-Roll','Rendering'][w.stage+1]+' ›';
       const activeProject = getActiveProject();
       const waitingForBroll = w.stage===3 && !!activeProject?.brollEnabled &&
-        (!!activeProject?.brollProcessing || !w.broll || !(activeProject?.brollItems || []).length);
+        (!!activeProject?.brollProcessing || ((!activeProject?.brollError && !activeProject?.brollNoTopics) && (!w.broll || !(activeProject?.brollItems || []).length)));
       next.disabled = (w.stage===0 && !w.video) || (w.stage===1 && !w.clips) ||
         waitingForBroll || (w.stage===4 && !!w.render) || (w.stage===4 && !!w.rendering);
       next.classList.toggle('opacity-40',next.disabled); next.classList.toggle('cursor-not-allowed',next.disabled);
@@ -1669,8 +1674,19 @@
           return;
         }
         if (p.brollEnabled && (!w.broll || !(p.brollItems || []).length)) {
-          showToast('B-Roll is not ready yet. Wait for READY ✓, or turn it OFF and ON to retry.', 9000);
-          return;
+          if (p.brollProcessing) {
+            showToast('B-Roll is still preparing. Please wait for the final result.', 9000);
+            return;
+          }
+          if (p.brollError || p.brollNoTopics) {
+            p.brollEnabled = false;
+            p.brollStatus = 'B-Roll skipped because no free topic-matched visual could be prepared. You can continue to Rendering.';
+            p.brollItems = [];
+            showToast('B-Roll could not find a usable free visual. Skipping B-Roll and continuing to Rendering.');
+          } else {
+            showToast('B-Roll is not ready yet. Wait for READY ✓, or turn it OFF to skip.', 9000);
+            return;
+          }
         }
         if (!p.brollEnabled) {
           // Only mark the B-Roll step complete when the user explicitly skips it.
