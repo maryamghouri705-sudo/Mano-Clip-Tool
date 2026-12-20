@@ -1032,18 +1032,20 @@
         let first=-1;
         for(const word of topic.words) {
           let at=-1;
-          if(/[\u0600-\u06FF]/.test(word)) at=source.indexOf(word);
+          const escaped=word.replace(/[.*+?^${}()|[\]\\]/g,'\\          if(/[\u0600-\u06FF]/.test(word)) at=source.indexOf(word);
           else {
             const escaped=word.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
             const match=new RegExp('(^|[^\\p{L}\\p{N}])'+escaped+'(?=$|[^\\p{L}\\p{N}])','u').exec(source);
             if(match) at=match.index;
-          }
+          }');
+          const match=new RegExp('(^|[^\\p{L}\\p{N}])'+escaped+'(?=$|[^\\p{L}\\p{N}])','u').exec(source);
+          if(match) at=match.index;
           if(at>=0&&(first<0||at<first)) first=at;
         }
         if(first>=0) positions.push({at:first,query:topic.query});
       }
       positions.sort((a,b)=>a.at-b.at);
-      if(positions.length) return [...new Set(positions.slice(0,2).map(item=>item.query))].join(' ');
+      if(positions.length) return positions[0].query;
       const stop = new Set(('about above after again also although another around because before being below between both came can could did does doing down during each either every few for from further had has have having here hers herself him himself his how into itself just more most much must near nor not once only other our ours out over own same she should some such than that the their theirs them themselves then there these they this those through too under until upon very was were what whatever when where which while who whom whose why will with would you your yours yourself yourselves youre thats theres the and are was were hai hain ho ka ki ke ko se mein main par per aur ek aik ye yeh woh is us this that with for from you your the to of a an or but as at by on in it we they he she i me my our unka unki unke haiں ہیں تھا تھی تھے اور ایک یہ وہ اس اُس کے کی کا کو میں پر سے تک نہ نہیں جو بھی کیا کیسے کیوں کب کہاں').split(' '));
       const words = source.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]{1,}/gu) || [];
       const seen = new Set();
