@@ -291,7 +291,7 @@
               <select id="clipsModeSelect" class="w-44 px-3 py-2 rounded-xl sapphire-input text-xs font-semibold text-slate-200 cursor-pointer">
                 <option value="auto">Auto (Top Viral)</option>
                 <option value="3">Top 3 Viral Shorts</option>
-                <option value="5">Top 5 Viral Shorts</option>
+                
               </select>
             </div>
           </div>
@@ -2062,7 +2062,7 @@
       const originalClips=Array.isArray(proj.clips)?proj.clips:[];
       try {
         const mode=document.getElementById('clipsModeSelect')?.value||'3';
-        const wantedCount=mode==='5'?5:3;
+        const wantedCount=3;
         const duration=Math.max(15,Math.min(90,state.clipLengthSec||30));
         const totalDuration=Number(preview?.duration)||0;
         if(!Number.isFinite(totalDuration)||totalDuration<duration) {
@@ -2071,7 +2071,7 @@
         head.textContent='Scanning audio for candidate moments…';
         sub.textContent='Checking different parts of the full video for clear, active speech';
         setWorkflowStageProgress(proj,'clips',8);
-        const candidateCount=Math.min(10,wantedCount*2);
+        const candidateCount=4;
         const audioStarts=await findHighActivityMoments(proj,candidateCount,duration,pct=>{
           const progress=Math.max(8,Math.min(42,Math.round(pct*0.42)));
           setWorkflowStageProgress(proj,'clips',progress);
@@ -2090,10 +2090,12 @@
         setWorkflowStageProgress(proj,'clips',45);
         proj.clips=candidates;
         let transcriptChunks=[];
+        let lastSpeechProgress=45;
         try {
           transcriptChunks=await transcribeProjectForBroll(proj,(message,pct)=>{
             const overall=45+Math.round(Math.max(0,Math.min(100,Number(pct)||0))*0.48);
-            const progress=Math.min(94,overall);
+            lastSpeechProgress=Math.max(lastSpeechProgress,Math.min(94,overall));
+            const progress=lastSpeechProgress;
             setWorkflowStageProgress(proj,'clips',progress);
             fill.style.width=progress+'%';
             head.textContent='AI speech analysis in progress…';
