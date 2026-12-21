@@ -2172,7 +2172,6 @@
       state.selectedClipIdx = idx;
       const proj = getActiveProject();
       const clip = proj.clips[idx] || proj.clips[0];
-
       document.getElementById('timelineStatusLabel').textContent = `Clip #${idx + 1} (${clip.score}% AI Score)`;
 
       if (proj.isRealVideo) {
@@ -2191,57 +2190,58 @@
               videoEl.addEventListener('error', failed, { once: true });
             });
           }
-
           if (requestId !== clipPreviewRequestId) return;
+
           const targetTime = Math.min(Math.max(0, Number(clip.startSec) || 0), Math.max(0, videoEl.duration - 0.25));
           const needsSeek = Math.abs(videoEl.currentTime - targetTime) > 0.08 || videoEl.seeking;
-
           if (needsSeek) {
-            let frameReady = null;
-            let cancelFrameWait = null;
-            if (typeof videoEl.requestVideoFrameCallback === 'function') {
-              frameReady = new Promise((resolve, reject) => {
-                const timer = setTimeout(() => reject(new Error('The new clip frame could not be decoded in time. Please select the clip again.')), 8000);
-                const callbackId = videoEl.requestVideoFrameCallback(() => {
-                  clearTimeout(timer);
-                  resolve();
-                });
-                cancelFrameWait = () => {
-                  clearTimeout(timer);
-                  if (typeof videoEl.cancelVideoFrameCallback === 'function') videoEl.cancelVideoFrameCallback(callbackId);
-                };
-              });
-            }
-
             await new Promise((resolve, reject) => {
               const timer = setTimeout(() => {
-                videoEl.removeEventListener('seeked', seeked);
-                if (cancelFrameWait) cancelFrameWait();
+                videoEl.removeEventListener('seeked', onSeeked);
                 reject(new Error('Video is taking too long to move to this clip. Please try again.'));
               }, 15000);
-              const seeked = () => {
+              const onSeeked = () => {
                 clearTimeout(timer);
                 resolve();
               };
-              videoEl.addEventListener('seeked', seeked, { once: true });
+              videoEl.addEventListener('seeked', onSeeked, { once: true });
               try {
                 videoEl.currentTime = targetTime;
               } catch (err) {
                 clearTimeout(timer);
-                videoEl.removeEventListener('seeked', seeked);
-                if (cancelFrameWait) cancelFrameWait();
+                videoEl.removeEventListener('seeked', onSeeked);
                 reject(err);
               }
             });
-
-            if (frameReady) await frameReady;
           }
 
           if (requestId !== clipPreviewRequestId) return;
+          // Wait until the newly selected frame is decoded before starting audio/video playback.
+          if (videoEl.readyState < 2) {
+            await new Promise((resolve, reject) => {
+              const timer = setTimeout(() => reject(new Error('The selected clip frame did not load. Please select it again.')), 10000);
+              const ready = () => { clearTimeout(timer); resolve(); };
+              const failed = () => { clearTimeout(timer); reject(new Error('The selected clip frame could not be decoded.')); };
+              videoEl.addEventListener('loadeddata', ready, { once: true });
+              videoEl.addEventListener('error', failed, { once: true });
+            });
+          }
+          if (requestId !== clipPreviewRequestId) return;
+
           if (autoPlay) {
             videoEl.muted = audioEngine.isMuted;
             videoEl.volume = audioEngine.volume;
             await videoEl.play();
+
+            // Register the frame callback AFTER seeking and starting playback.
+            // Registering it before seeking can acknowledge an old frame and leave
+            // the preview audio running while the displayed picture appears frozen.
+            if (typeof videoEl.requestVideoFrameCallback === 'function') {
+              await Promise.race([
+                new Promise(resolve => videoEl.requestVideoFrameCallback(() => resolve())),
+                new Promise(resolve => setTimeout(resolve, 3000))
+              ]);
+            }
             if (requestId === clipPreviewRequestId) {
               state.isPlaying = true;
               updatePlaybackIcons();
