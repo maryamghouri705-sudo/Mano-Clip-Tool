@@ -2175,82 +2175,56 @@
       document.getElementById('timelineStatusLabel').textContent = `Clip #${idx + 1} (${clip.score}% AI Score)`;
 
       if (proj.isRealVideo) {
-        const oldVideoEl = document.getElementById('realVideoElement');
-        oldVideoEl.pause();
+        // Keep the original preview element. Replacing it removes the
+        // onloadedmetadata handler and other listeners installed by the studio.
+        const videoEl = document.getElementById('realVideoElement');
+        videoEl.pause();
         state.isPlaying = false;
         updatePlaybackIcons();
 
+        const waitForMediaEvent = (eventName, timeoutMs, errorMessage) => new Promise((resolve, reject) => {
+          let timer;
+          const cleanup = () => {
+            clearTimeout(timer);
+            videoEl.removeEventListener(eventName, ready);
+            videoEl.removeEventListener('error', failed);
+          };
+          const ready = () => { cleanup(); resolve(); };
+          const failed = () => { cleanup(); reject(new Error('The uploaded video could not be decoded for preview.')); };
+          timer = setTimeout(() => { cleanup(); reject(new Error(errorMessage)); }, timeoutMs);
+          videoEl.addEventListener(eventName, ready, { once: true });
+          videoEl.addEventListener('error', failed, { once: true });
+        });
+
         try {
-          // A fresh video element resets Chrome's decoder after a seek. This
-          // avoids a stalled playback clock on some long/VFR uploaded videos.
-          const videoEl = oldVideoEl.cloneNode(false);
-          videoEl.removeAttribute('src');
-          videoEl.preload = 'auto';
-          videoEl.playsInline = true;
           videoEl.muted = audioEngine.isMuted;
           videoEl.volume = audioEngine.volume;
-          oldVideoEl.replaceWith(videoEl);
-          videoEl.src = proj.videoUrl;
-          videoEl.load();
-
-          await new Promise((resolve, reject) => {
-            let timer;
-            const cleanup = () => {
-              clearTimeout(timer);
-              videoEl.removeEventListener('loadedmetadata', ready);
-              videoEl.removeEventListener('error', failed);
-            };
-            const ready = () => { cleanup(); resolve(); };
-            const failed = () => { cleanup(); reject(new Error('The uploaded video could not be decoded for preview.')); };
-            timer = setTimeout(() => { cleanup(); reject(new Error('Video metadata did not load. Please try selecting the clip again.')); }, 20000);
-            if (videoEl.readyState >= 1 && Number.isFinite(videoEl.duration)) return ready();
-            videoEl.addEventListener('loadedmetadata', ready, { once: true });
-            videoEl.addEventListener('error', failed, { once: true });
-          });
-          if (requestId !== clipPreviewRequestId) { videoEl.pause(); return; }
+          if (videoEl.readyState < 1 || !Number.isFinite(videoEl.duration)) {
+            const metadataReady = waitForMediaEvent('loadedmetadata', 15000, 'Video information did not load. Please reopen this project.');
+            if (videoEl.readyState < 1 || !Number.isFinite(videoEl.duration)) await metadataReady;
+          }
+          if (requestId !== clipPreviewRequestId) return;
 
           const targetTime = Math.min(Math.max(0, Number(clip.startSec) || 0), Math.max(0, videoEl.duration - 0.25));
           if (Math.abs(videoEl.currentTime - targetTime) > 0.08) {
-            await new Promise((resolve, reject) => {
-              let timer;
-              const cleanup = () => {
-                clearTimeout(timer);
-                videoEl.removeEventListener('seeked', ready);
-                videoEl.removeEventListener('error', failed);
-              };
-              const ready = () => { cleanup(); resolve(); };
-              const failed = () => { cleanup(); reject(new Error('The selected clip could not be decoded.')); };
-              timer = setTimeout(() => { cleanup(); reject(new Error('The selected clip position could not be loaded. Please try again.')); }, 20000);
-              videoEl.addEventListener('seeked', ready, { once: true });
-              videoEl.addEventListener('error', failed, { once: true });
-              videoEl.currentTime = targetTime;
-            });
+            const seekReady = waitForMediaEvent('seeked', 12000, 'This clip position is taking too long to load. Please select it once more.');
+            videoEl.currentTime = targetTime;
+            await seekReady;
           }
-          if (requestId !== clipPreviewRequestId) { videoEl.pause(); return; }
+          if (requestId !== clipPreviewRequestId) return;
 
           if (videoEl.readyState < 2) {
-            await new Promise((resolve, reject) => {
-              let timer;
-              const cleanup = () => {
-                clearTimeout(timer);
-                videoEl.removeEventListener('loadeddata', ready);
-                videoEl.removeEventListener('error', failed);
-              };
-              const ready = () => { cleanup(); resolve(); };
-              const failed = () => { cleanup(); reject(new Error('The selected clip frame could not be decoded.')); };
-              timer = setTimeout(() => { cleanup(); reject(new Error('The selected clip frame did not load. Please try again.')); }, 12000);
-              videoEl.addEventListener('loadeddata', ready, { once: true });
-              videoEl.addEventListener('error', failed, { once: true });
-            });
+            const frameReady = waitForMediaEvent('loadeddata', 12000, 'The video frame could not be decoded at this position.');
+            if (videoEl.readyState < 2) await frameReady;
           }
-          if (requestId !== clipPreviewRequestId) { videoEl.pause(); return; }
+          if (requestId !== clipPreviewRequestId) return;
 
           if (autoPlay) {
             await videoEl.play();
             if (typeof videoEl.requestVideoFrameCallback === 'function') {
               await Promise.race([
                 new Promise(resolve => videoEl.requestVideoFrameCallback(() => resolve())),
-                new Promise(resolve => setTimeout(resolve, 3000))
+                new Promise(resolve => setTimeout(resolve, 2500))
               ]);
             }
             if (requestId === clipPreviewRequestId) {
@@ -2261,8 +2235,7 @@
         } catch (err) {
           if (requestId === clipPreviewRequestId) {
             state.isPlaying = false;
-            const currentVideo = document.getElementById('realVideoElement');
-            if (currentVideo) currentVideo.pause();
+            videoEl.pause();
             updatePlaybackIcons();
             console.warn('Selected clip preview could not start:', err);
             showToast(err.message || 'Could not play this clip. Please select it again.');
