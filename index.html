@@ -2009,11 +2009,30 @@
       }
     }
 
+    function scoreViralTranscript(text, durationSeconds) {
+      const clean = String(text || '').replace(/\s+/g, ' ').trim();
+      const words = clean.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || [];
+      const unique = new Set(words);
+      const englishHooks = /\b(why|how|what|secret|truth|mistake|never|always|because|but|however|imagine|remember|important|surprising|shocking|amazing|best|worst|first|finally|problem|solution|learn|believe|think|feel|story|happened|reason|actually)\b/gi;
+      const romanUrduHooks = /\b(kyun|kyon|kaise|kya|lekin|magar|asal|haqeeqat|zaroor|socho|dekho|suno|galti|masla|jawab|wajah|zindagi|mohabbat|dard|khushi|hairan|yaad|samjho)\b/gi;
+      const urduHooks = /[؟!،]|(کیوں|کیسے|حقیقت|لیکن|کیونکہ|یاد|غلطی|مسئلہ|جواب|وجہ|زندگی|محبت|درد|خوشی|سوچیں|دیکھیں|سنیں)/g;
+      const hookCount = (clean.match(englishHooks) || []).length +
+        (clean.match(romanUrduHooks) || []).length +
+        Math.min(3, (clean.match(urduHooks) || []).length);
+      const hasQuestion = /[?؟]|\b(why|how|what|kya|kyun|kaise)\b/i.test(clean);
+      const hasContrast = /\b(but|however|although|lekin|magar|instead|rather)\b|لیکن|مگر/i.test(clean);
+      const hasPersonal = /\b(i|we|my|our|me|mera|meri|hum|mujhe|maine)\b|میں|میرا|میری|ہم/i.test(clean);
+      const speechDensity = Math.min(18, Math.round(words.length / Math.max(8, durationSeconds) * 18));
+      const vocabulary = Math.min(18, Math.round(unique.size / Math.max(1, words.length) * 30));
+      const lengthScore = Math.min(18, Math.round(words.length / 4));
+      const hookScore = Math.min(24, hookCount * 5 + (hasQuestion ? 4 : 0) + (hasContrast ? 3 : 0) + (hasPersonal ? 2 : 0));
+      const score = Math.max(0, Math.min(100, 22 + speechDensity + vocabulary + lengthScore + hookScore));
+      return { score, text: clean, wordCount: words.length, hookCount };
+    }
+
     async function startViralClippingEngine() {
       const proj=getActiveProject(); if(!proj) return;
       const previewCheck = document.getElementById('realVideoElement');
-      // Let the user preview the uploaded video first. Analysis starts only
-      // after they pause it with the player control.
       if (previewCheck && !previewCheck.paused) {
         showToast('Please pause the video preview first, then press Start Clipping.');
         return;
@@ -2033,57 +2052,121 @@
       state.isPlaying = false;
       updatePlaybackIcons();
       overlay.classList.remove('hidden');
-      fill.style.width='8%';
-      head.textContent='Preparing your video…';
-      sub.textContent='No extra desktop software or local server is needed';
+      fill.style.width='5%';
+      head.textContent='Preparing AI speech analysis…';
+      sub.textContent='Finding candidate moments, then understanding the spoken words';
+      const workflow=ensureWorkflowState(proj);
+      workflow.clips=false;
+      workflow.progress.clips=0;
+      updateWorkflowProgress();
+      const originalClips=Array.isArray(proj.clips)?proj.clips:[];
       try {
         const mode=document.getElementById('clipsModeSelect')?.value||'3';
-        const count=mode==='5'?5:3;
+        const wantedCount=mode==='5'?5:3;
         const duration=Math.max(15,Math.min(90,state.clipLengthSec||30));
-        const totalDuration = Number(preview?.duration) || 0;
-        head.textContent='Quickly scanning video sound…';
-        sub.textContent='Checking short audio samples for strong moments';
-        setWorkflowStageProgress(proj, 'clips', 5);
-        const audioStarts = await findHighActivityMoments(proj, count, duration, pct => setWorkflowStageProgress(proj, 'clips', pct));
-        const moments = audioStarts.map((start, idx) => ({
-          start, end: Math.min(totalDuration || start + duration, start + duration),
-          score: Math.max(65, 88 - idx * 3),
-          hook: 'Sound moment ' + (idx + 1),
-          reason: 'Selected from audio peaks, loudness and sound dynamics.',
-          category: 'audio'
+        const totalDuration=Number(preview?.duration)||0;
+        if(!Number.isFinite(totalDuration)||totalDuration<duration) {
+          throw new Error('The uploaded video is shorter than the selected clip length. Please choose a shorter clip length.');
+        }
+        head.textContent='Scanning audio for candidate moments…';
+        sub.textContent='Checking different parts of the full video for clear, active speech';
+        setWorkflowStageProgress(proj,'clips',8);
+        const candidateCount=Math.min(10,wantedCount*2);
+        const audioStarts=await findHighActivityMoments(proj,candidateCount,duration,pct=>{
+          const progress=Math.max(8,Math.min(42,Math.round(pct*0.42)));
+          setWorkflowStageProgress(proj,'clips',progress);
+          fill.style.width=progress+'%';
+        });
+        if(!audioStarts.length) throw new Error('No usable audio moments were found. Please check that your video has clear sound.');
+        const candidates=audioStarts.map((start,idx)=>({
+          id:'viral-candidate-'+(idx+1), score:0,
+          duration:formatTime(Math.max(1,Math.min(totalDuration,start+duration)-start)),
+          startSec:start, endSec:Math.min(totalDuration,start+duration),
+          hook:'', reason:'', category:'speech-ai', lines:[]
         }));
-        if (!moments.length) throw new Error('No usable audio activity was found. Please check that your video has sound.');
-        setWorkflowStageProgress(proj, 'clips', 95);
-        proj.clips=moments.map((clip,idx)=>({
-          id:`browser-ai-${idx+1}`, score:clip.score,
-          duration:formatTime(Math.max(1, clip.end - clip.start)),
-          startSec:clip.start, endSec:clip.end,
-          hook:clip.hook, reason:clip.reason, category:clip.category, lines:[]
-        }));
+        head.textContent='AI is listening to candidate clips…';
+        sub.textContent='Free multilingual Whisper speech recognition is checking the actual dialogue';
+        fill.style.width='45%';
+        setWorkflowStageProgress(proj,'clips',45);
+        proj.clips=candidates;
+        let transcriptChunks=[];
+        try {
+          transcriptChunks=await transcribeProjectForBroll(proj,(message,pct)=>{
+            const overall=45+Math.round(Math.max(0,Math.min(100,Number(pct)||0))*0.48);
+            const progress=Math.min(94,overall);
+            setWorkflowStageProgress(proj,'clips',progress);
+            fill.style.width=progress+'%';
+            head.textContent='AI speech analysis in progress…';
+            sub.textContent=message;
+          });
+        } finally {
+          proj.clips=originalClips;
+        }
+        const ranked=candidates.map((candidate,index)=>{
+          const parts=(transcriptChunks||[]).filter(item=>{
+            const stamp=Array.isArray(item.timestamp)?item.timestamp:[0,0];
+            return Number(stamp[1])>candidate.startSec && Number(stamp[0])<candidate.endSec;
+          }).sort((a,b)=>(Number(a.timestamp?.[0])||0)-(Number(b.timestamp?.[0])||0));
+          const transcript=parts.map(item=>item.text||'').join(' ');
+          const analysis=scoreViralTranscript(transcript,candidate.endSec-candidate.startSec);
+          return {...candidate,...analysis,transcriptParts:parts,originalIndex:index};
+        }).filter(item=>item.wordCount>=5);
+        if(!ranked.length) {
+          throw new Error('AI could not identify enough clear spoken words in the sampled moments. Please try a video with clearer dialogue or another clip length.');
+        }
+        ranked.sort((a,b)=>b.score-a.score);
+        const selected=[];
+        for(const item of ranked) {
+          if(selected.every(other=>Math.abs(other.startSec-item.startSec)>=duration*0.75)) selected.push(item);
+          if(selected.length===wantedCount) break;
+        }
+        selected.sort((a,b)=>a.startSec-b.startSec);
+        proj.clips=selected.map((item,idx)=>{
+          const spoken=item.text.replace(/\s+/g,' ').trim();
+          const hook=spoken.length>88?spoken.slice(0,85).replace(/\s+\S*$/,'')+'…':spoken;
+          const reasons=[];
+          if(item.hookCount) reasons.push('strong spoken hook signals');
+          if(item.wordCount>=20) reasons.push('clear dialogue');
+          if(item.score>=70) reasons.push('high transcript relevance');
+          return {
+            id:'browser-ai-'+(idx+1), score:item.score,
+            duration:formatTime(Math.max(1,item.endSec-item.startSec)),
+            startSec:item.startSec, endSec:item.endSec,
+            hook:hook||('Spoken moment '+(idx+1)),
+            reason:'AI speech analysis: '+(reasons.join(', ')||'clear spoken content')+'. Score reflects transcript signals, not a guarantee of virality.',
+            category:'speech-ai', lines:[]
+          };
+        });
+        if(!proj.clips.length) throw new Error('AI did not produce any usable clips. Please try again.');
         fill.style.width='100%';
-        head.textContent='Your clip moments are ready';
-        sub.textContent=`Scanned audio samples across ${formatTime(totalDuration)} · selected sound moments`;
-        await new Promise(resolve=>setTimeout(resolve,350));
-        overlay.classList.add('hidden');
-        renderTimelineClips(); renderViralShortsPanel(); selectViralClip(0, false);
-        ensureWorkflowState(proj).clips = true;
-        ensureWorkflowState(proj).progress.clips = 100;
+        head.textContent='AI-ranked spoken clips are ready';
+        sub.textContent='Compared '+candidates.length+' candidate moments using multilingual speech recognition · selected '+proj.clips.length;
+        renderTimelineClips();
+        renderViralShortsPanel();
+        selectViralClip(0,false);
+        workflow.clips=true;
+        workflow.progress.clips=100;
+        workflow.stage=Math.max(workflow.stage,1);
         updateWorkflowProgress();
-        showToast(`Found ${proj.clips.length} sound-based clip moments.`);
+        showToast('AI speech analysis completed ✓ '+proj.clips.length+' clips selected from '+candidates.length+' candidate moments.');
       } catch(err) {
-        console.error('Viral clips analysis error:',err);
+        proj.clips=originalClips;
+        console.error('AI Viral Clips analysis error:',err);
+        workflow.clips=false;
+        workflow.progress.clips=Math.min(94,Number(workflow.progress.clips)||0);
+        updateWorkflowProgress();
+        showToast(err.message||'AI could not analyse this video. Please try again in Chrome or Edge.',15000);
+      } finally {
         overlay.classList.add('hidden');
-        showToast(err.message || 'Could not analyse this video. Please try again in Chrome or Edge.', 15000);
       }
     }
-
     function selectViralClip(idx, autoPlay = true) {
       audioEngine.unlock();
       state.selectedClipIdx = idx;
       const proj = getActiveProject();
       const clip = proj.clips[idx] || proj.clips[0];
 
-      document.getElementById('timelineStatusLabel').textContent = `Clip #${idx + 1} (${clip.score}% Viral)`;
+      document.getElementById('timelineStatusLabel').textContent = `Clip #${idx + 1} (${clip.score}% AI Score)`;
 
       if (proj.isRealVideo) {
         const videoEl = document.getElementById('realVideoElement');
