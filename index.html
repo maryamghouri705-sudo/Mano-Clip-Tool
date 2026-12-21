@@ -2165,8 +2165,10 @@
         overlay.classList.add('hidden');
       }
     }
-    function selectViralClip(idx, autoPlay = true) {
+    let clipPreviewRequestId = 0;
+    async function selectViralClip(idx, autoPlay = true) {
       audioEngine.unlock();
+      const requestId = ++clipPreviewRequestId;
       state.selectedClipIdx = idx;
       const proj = getActiveProject();
       const clip = proj.clips[idx] || proj.clips[0];
@@ -2175,33 +2177,69 @@
 
       if (proj.isRealVideo) {
         const videoEl = document.getElementById('realVideoElement');
-        // Always pause before seeking so audio cannot run ahead of a frozen preview frame.
+        // Pause first and wait for the requested seek to finish before starting playback.
+        // HAVE_CURRENT_DATA (readyState >= 2) does not mean a seek has completed.
         videoEl.pause();
         state.isPlaying = false;
-        if (videoEl.readyState >= 1) {
-          videoEl.currentTime = Math.min(clip.startSec, Math.max(0, videoEl.duration - 2));
-        }
-        if (autoPlay) {
-          videoEl.muted = audioEngine.isMuted;
-          videoEl.volume = audioEngine.volume;
-          const startPlayback = () => videoEl.play().then(() => {
-            state.isPlaying = true;
-            updatePlaybackIcons();
-          }).catch(() => {
+        updatePlaybackIcons();
+
+        try {
+          if (videoEl.readyState < 1 || !Number.isFinite(videoEl.duration)) {
+            await new Promise((resolve, reject) => {
+              const timer = setTimeout(() => reject(new Error('Video metadata is not ready.')), 15000);
+              const ready = () => { clearTimeout(timer); videoEl.removeEventListener('error', failed); resolve(); };
+              const failed = () => { clearTimeout(timer); videoEl.removeEventListener('loadedmetadata', ready); reject(new Error('Could not load video metadata.')); };
+              videoEl.addEventListener('loadedmetadata', ready, { once: true });
+              videoEl.addEventListener('error', failed, { once: true });
+            });
+          }
+
+          const targetTime = Math.min(Math.max(0, Number(clip.startSec) || 0), Math.max(0, videoEl.duration - 0.25));
+          if (Math.abs(videoEl.currentTime - targetTime) > 0.08 || videoEl.seeking) {
+            await new Promise((resolve, reject) => {
+              const timer = setTimeout(() => {
+                videoEl.removeEventListener('seeked', seeked);
+                reject(new Error('Video is taking too long to move to this clip. Please try again.'));
+              }, 15000);
+              const seeked = () => {
+                clearTimeout(timer);
+                resolve();
+              };
+              videoEl.addEventListener('seeked', seeked, { once: true });
+              videoEl.currentTime = targetTime;
+              if (Math.abs(videoEl.currentTime - targetTime) <= 0.08 && !videoEl.seeking) {
+                clearTimeout(timer);
+                videoEl.removeEventListener('seeked', seeked);
+                resolve();
+              }
+            });
+          }
+
+          if (requestId !== clipPreviewRequestId) return;
+          if (autoPlay) {
+            videoEl.muted = audioEngine.isMuted;
+            videoEl.volume = audioEngine.volume;
+            await videoEl.play();
+            if (requestId === clipPreviewRequestId) {
+              state.isPlaying = true;
+              updatePlaybackIcons();
+            }
+          }
+        } catch (err) {
+          if (requestId === clipPreviewRequestId) {
             state.isPlaying = false;
             updatePlaybackIcons();
-          });
-          if (videoEl.readyState >= 2) startPlayback();
-          else videoEl.addEventListener('seeked', startPlayback, { once: true });
-        } else {
-          videoEl.pause();
+            console.warn('Selected clip preview could not start:', err);
+            showToast(err.message || 'Could not play this clip. Please select it again.');
+          }
         }
       } else {
         state.sampleClock = 0;
         audioEngine.lastSpokenLineKey = '';
+        state.isPlaying = autoPlay;
       }
 
-      state.isPlaying = autoPlay;
+      if (requestId !== clipPreviewRequestId) return;
       updatePlaybackIcons();
       renderTimelineClips();
       renderViralShortsPanel();
