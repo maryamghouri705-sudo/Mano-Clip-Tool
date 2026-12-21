@@ -2177,8 +2177,6 @@
 
       if (proj.isRealVideo) {
         const videoEl = document.getElementById('realVideoElement');
-        // Pause first and wait for the requested seek to finish before starting playback.
-        // HAVE_CURRENT_DATA (readyState >= 2) does not mean a seek has completed.
         videoEl.pause();
         state.isPlaying = false;
         updatePlaybackIcons();
@@ -2194,11 +2192,31 @@
             });
           }
 
+          if (requestId !== clipPreviewRequestId) return;
           const targetTime = Math.min(Math.max(0, Number(clip.startSec) || 0), Math.max(0, videoEl.duration - 0.25));
-          if (Math.abs(videoEl.currentTime - targetTime) > 0.08 || videoEl.seeking) {
+          const needsSeek = Math.abs(videoEl.currentTime - targetTime) > 0.08 || videoEl.seeking;
+
+          if (needsSeek) {
+            let frameReady = null;
+            let cancelFrameWait = null;
+            if (typeof videoEl.requestVideoFrameCallback === 'function') {
+              frameReady = new Promise((resolve, reject) => {
+                const timer = setTimeout(() => reject(new Error('The new clip frame could not be decoded in time. Please select the clip again.')), 8000);
+                const callbackId = videoEl.requestVideoFrameCallback(() => {
+                  clearTimeout(timer);
+                  resolve();
+                });
+                cancelFrameWait = () => {
+                  clearTimeout(timer);
+                  if (typeof videoEl.cancelVideoFrameCallback === 'function') videoEl.cancelVideoFrameCallback(callbackId);
+                };
+              });
+            }
+
             await new Promise((resolve, reject) => {
               const timer = setTimeout(() => {
                 videoEl.removeEventListener('seeked', seeked);
+                if (cancelFrameWait) cancelFrameWait();
                 reject(new Error('Video is taking too long to move to this clip. Please try again.'));
               }, 15000);
               const seeked = () => {
@@ -2206,13 +2224,17 @@
                 resolve();
               };
               videoEl.addEventListener('seeked', seeked, { once: true });
-              videoEl.currentTime = targetTime;
-              if (Math.abs(videoEl.currentTime - targetTime) <= 0.08 && !videoEl.seeking) {
+              try {
+                videoEl.currentTime = targetTime;
+              } catch (err) {
                 clearTimeout(timer);
                 videoEl.removeEventListener('seeked', seeked);
-                resolve();
+                if (cancelFrameWait) cancelFrameWait();
+                reject(err);
               }
             });
+
+            if (frameReady) await frameReady;
           }
 
           if (requestId !== clipPreviewRequestId) return;
@@ -2228,6 +2250,7 @@
         } catch (err) {
           if (requestId === clipPreviewRequestId) {
             state.isPlaying = false;
+            videoEl.pause();
             updatePlaybackIcons();
             console.warn('Selected clip preview could not start:', err);
             showToast(err.message || 'Could not play this clip. Please select it again.');
