@@ -2071,17 +2071,20 @@
         head.textContent='Scanning audio for candidate moments…';
         sub.textContent='Checking different parts of the full video for clear, active speech';
         setWorkflowStageProgress(proj,'clips',8);
-        const candidateCount=4;
+        const candidateCount=3;
         const audioStarts=await findHighActivityMoments(proj,candidateCount,duration,pct=>{
           const progress=Math.max(8,Math.min(42,Math.round(pct*0.42)));
           setWorkflowStageProgress(proj,'clips',progress);
           fill.style.width=progress+'%';
         });
         if(!audioStarts.length) throw new Error('No usable audio moments were found. Please check that your video has clear sound.');
+        // Analyse only the first 12 seconds of each candidate to reduce waiting time.
+        // The final exported short still keeps the user's full selected clip length.
+        const analysisWindowSeconds=Math.min(12,duration);
         const candidates=audioStarts.map((start,idx)=>({
           id:'viral-candidate-'+(idx+1), score:0,
-          duration:formatTime(Math.max(1,Math.min(totalDuration,start+duration)-start)),
-          startSec:start, endSec:Math.min(totalDuration,start+duration),
+          duration:formatTime(Math.max(1,Math.min(totalDuration,start+analysisWindowSeconds)-start)),
+          startSec:start, endSec:Math.min(totalDuration,start+analysisWindowSeconds),
           hook:'', reason:'', category:'speech-ai', lines:[]
         }));
         head.textContent='AI is listening to candidate clips…';
@@ -2132,8 +2135,8 @@
           if(item.score>=70) reasons.push('high transcript relevance');
           return {
             id:'browser-ai-'+(idx+1), score:item.score,
-            duration:formatTime(Math.max(1,item.endSec-item.startSec)),
-            startSec:item.startSec, endSec:item.endSec,
+            duration:formatTime(Math.max(1,Math.min(totalDuration,item.startSec+duration)-item.startSec)),
+            startSec:item.startSec, endSec:Math.min(totalDuration,item.startSec+duration),
             hook:hook||('Spoken moment '+(idx+1)),
             reason:'AI speech analysis: '+(reasons.join(', ')||'clear spoken content')+'. Score reflects transcript signals, not a guarantee of virality.',
             category:'speech-ai', lines:[]
@@ -2172,13 +2175,24 @@
 
       if (proj.isRealVideo) {
         const videoEl = document.getElementById('realVideoElement');
+        // Always pause before seeking so audio cannot run ahead of a frozen preview frame.
+        videoEl.pause();
+        state.isPlaying = false;
         if (videoEl.readyState >= 1) {
           videoEl.currentTime = Math.min(clip.startSec, Math.max(0, videoEl.duration - 2));
         }
         if (autoPlay) {
           videoEl.muted = audioEngine.isMuted;
           videoEl.volume = audioEngine.volume;
-          videoEl.play().catch(() => {});
+          const startPlayback = () => videoEl.play().then(() => {
+            state.isPlaying = true;
+            updatePlaybackIcons();
+          }).catch(() => {
+            state.isPlaying = false;
+            updatePlaybackIcons();
+          });
+          if (videoEl.readyState >= 2) startPlayback();
+          else videoEl.addEventListener('seeked', startPlayback, { once: true });
         } else {
           videoEl.pause();
         }
