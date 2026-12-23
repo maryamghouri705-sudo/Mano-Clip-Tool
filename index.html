@@ -525,14 +525,20 @@
             </div>
           </div>
         </div>
-        <!-- GENERATED CLIPS FRAME -->
+        <!-- GENERATED SHORT VIDEO FRAME -->
         <div class="sapphire-card rounded-2xl p-3 flex flex-col gap-2 min-w-0 min-h-0 overflow-hidden">
           <div class="flex items-center justify-between shrink-0">
-            <span class="text-xs font-extrabold text-white">Generated Clips</span>
+            <span class="text-xs font-extrabold text-white">Cut Shorts Preview</span>
             <span id="shortsBadgeCount" class="px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 text-[10px] font-bold">0 Clips</span>
           </div>
-          <div id="viralShortsContainer" class="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1">
-            <!-- Generated clip previews and selection cards appear here -->
+          <div class="relative w-full aspect-[9/16] max-h-[230px] mx-auto rounded-xl overflow-hidden bg-black border border-emerald-400/30 flex items-center justify-center">
+            <video id="selectedClipVideoElement" class="w-full h-full object-contain" playsinline muted controls></video>
+            <div id="selectedClipVideoPlaceholder" class="absolute inset-0 flex items-center justify-center bg-[#080d1a] text-center p-4 text-[11px] text-slate-400 pointer-events-none">
+              Upload a video, then click Start clipping. Your selected Short will appear here.
+            </div>
+          </div>
+          <div id="viralShortsContainer" class="flex-1 min-h-[100px] max-h-[220px] overflow-y-auto space-y-2 pr-1">
+            <!-- Generated clip selection cards appear here -->
           </div>
           <button onclick="downloadAllViralShorts()" class="shrink-0 w-full py-2 px-3 rounded-lg bg-white hover:bg-slate-100 text-slate-950 font-extrabold text-xs transition flex items-center justify-center gap-2 shadow-lg cursor-pointer">
             <span>⬇</span><span>Download All Shorts (Selected Quality)</span>
@@ -2281,10 +2287,36 @@
       }
     }
     let clipPreviewRequestId = 0;
+    function updateSelectedClipVideoPreview(idx) {
+      const proj = getActiveProject();
+      const preview = document.getElementById('selectedClipVideoElement');
+      const placeholder = document.getElementById('selectedClipVideoPlaceholder');
+      if (!preview || !proj || !proj.isRealVideo || !proj.videoUrl || !proj.clips?.length) {
+        if (placeholder) placeholder.classList.remove('hidden');
+        return;
+      }
+      const clip = proj.clips[idx] || proj.clips[0];
+      if (placeholder) placeholder.classList.add('hidden');
+      preview.pause();
+      preview.muted = true;
+      if (preview.dataset.projectUrl !== proj.videoUrl) {
+        preview.dataset.projectUrl = proj.videoUrl;
+        preview.src = proj.videoUrl;
+        preview.load();
+      }
+      const seekToClip = () => {
+        const target = Math.max(0, Number(clip.startSec) || 0);
+        try { preview.currentTime = Math.min(target, Math.max(0, (preview.duration || target) - 0.1)); } catch (_) {}
+      };
+      if (preview.readyState >= 1) seekToClip();
+      else preview.addEventListener('loadedmetadata', seekToClip, { once: true });
+    }
+
     async function selectViralClip(idx, autoPlay = true) {
       audioEngine.unlock();
       const requestId = ++clipPreviewRequestId;
       state.selectedClipIdx = idx;
+      updateSelectedClipVideoPreview(idx);
       const proj = getActiveProject();
       const clip = proj.clips[idx] || proj.clips[0];
       document.getElementById('timelineStatusLabel').textContent = `Clip #${idx + 1} (${clip.score}% AI Score)`;
