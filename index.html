@@ -2817,7 +2817,8 @@
           canvas.height = height;
           const ctx = canvas.getContext('2d', { alpha: false });
           if (!ctx) throw new Error('Could not create video canvas');
-          const fps = 24;
+          // Lower frame pressure for older PCs so later clips do not freeze while audio continues.
+          const fps = 15;
           canvasStream = canvas.captureStream(fps);
           const tracks = [...canvasStream.getVideoTracks()];
 
@@ -2837,8 +2838,8 @@
 
           const outputStream = new MediaStream(tracks);
           const mimeType = [
-            'video/webm;codecs=vp9,opus',
             'video/webm;codecs=vp8,opus',
+            'video/webm;codecs=vp9,opus',
             'video/webm'
           ].find(type => MediaRecorder.isTypeSupported(type)) || '';
           recorder = new MediaRecorder(outputStream, mimeType ? {
@@ -2909,7 +2910,7 @@
           const tick = now => {
             if (settled) return;
             if (!startedAt) startedAt = now;
-            if (now - lastFocusScanAt >= 350 && !focusScanBusy) {
+            if (now - lastFocusScanAt >= 1200 && !focusScanBusy) {
               lastFocusScanAt = now;
               focusScanBusy = true;
               scanSubjectFocus(sourceVideo, now).finally(() => { focusScanBusy = false; });
