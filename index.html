@@ -68,8 +68,10 @@
       #studioView > div.grid { align-items: stretch; }
       #studioView > div.grid > section:first-child,
       #studioView > div.grid > section:last-child { min-width: 0; }
-      #studioView > div.grid > section:first-child { padding: 0.7rem; }
-      #studioView > div.grid > section:last-child { padding: 0.65rem; }
+      #studioView > div.grid > section:first-child,
+      #studioView > div.grid > section:last-child { padding: 0.7rem; }
+      #studioView > div.grid > section:nth-child(2) > div:first-child { min-height: 0; }
+      #studioView #previewFrame { height: min(42vh, 360px) !important; max-height: 360px !important; }
       #studioView #previewFrame { max-height: min(48vh, 420px) !important; }
     }
     @media (max-width: 1023px) {
@@ -85,6 +87,10 @@
       #studioView > div.grid > section:first-child { order: 2; }
       #studioView > div.grid > section:last-child { order: 3; }
       #studioView #previewFrame { height: min(58vh, 430px) !important; max-height: 430px !important; }
+      #studioView > div.grid > section:nth-child(2) > div:first-child { display: flex; flex-direction: column; }
+      #studioView > div.grid > section:nth-child(2) > div:first-child > div { width: 100%; }
+      #studioView > div.grid > section:nth-child(2) > div:first-child > div:nth-child(2) { min-height: 260px; }
+      #studioView #viralShortsContainer { max-height: 420px; }
       #studioView .sapphire-card { border-radius: 0.9rem; }
     }
     @media (max-width: 640px) {
@@ -93,7 +99,7 @@
       #studioView > div.grid > section:first-child { padding: 0.75rem; }
       #studioView > div.grid > section:last-child { padding: 0.75rem; }
       #studioView #previewFrame { height: min(52vh, 360px) !important; max-height: 360px !important; }
-      #studioView #viralShortsContainer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
+      #studioView #viralShortsContainer { display: flex; flex-direction: column; gap: 0.55rem; max-height: 360px; }
       #studioView #workflowStageButtons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
   </style>
@@ -280,7 +286,7 @@
     <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5 p-2.5 max-w-[1650px] w-full mx-auto overflow-y-auto lg:overflow-hidden">
       
       <!-- LEFT COLUMN: Viral Clips Controls (Matching Capture 2) -->
-      <section class="lg:col-span-2 sapphire-card rounded-2xl p-3 flex flex-col justify-between space-y-3 min-h-0 overflow-y-auto max-h-none lg:max-h-full">
+      <section class="lg:col-span-3 sapphire-card rounded-2xl p-3 flex flex-col justify-between space-y-3 min-h-0 overflow-y-auto max-h-none lg:max-h-full">
         <div class="space-y-4">
           <!-- Header + Badge -->
           <div class="flex items-center justify-between">
@@ -427,10 +433,12 @@
       </section>
 
       <!-- CENTER COLUMN: 9:16 Player + Full Working Audio Bar + Timeline -->
-      <section class="lg:col-span-7 flex flex-col gap-2 min-h-0 overflow-visible lg:overflow-hidden">
+      <section class="lg:col-span-6 flex flex-col gap-2 min-h-0 overflow-visible lg:overflow-hidden">
         
-        <!-- Player Card -->
-        <div class="sapphire-card rounded-2xl p-3 flex-1 min-h-0 flex flex-col items-center justify-between relative">
+        <!-- Dual preview frames: uploaded original video and generated clips -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2 flex-1 min-h-0">
+        <!-- ORIGINAL UPLOADED VIDEO FRAME -->
+        <div class="sapphire-card rounded-2xl p-3 flex flex-col items-center justify-between relative min-w-0">
           
           <!-- Player Header -->
           <div class="w-full flex items-center justify-between mb-2">
@@ -517,6 +525,20 @@
             </div>
           </div>
         </div>
+        <!-- GENERATED CLIPS FRAME -->
+        <div class="sapphire-card rounded-2xl p-3 flex flex-col gap-2 min-w-0 min-h-0 overflow-hidden">
+          <div class="flex items-center justify-between shrink-0">
+            <span class="text-xs font-extrabold text-white">Generated Clips</span>
+            <span id="shortsBadgeCount" class="px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 text-[10px] font-bold">0 Clips</span>
+          </div>
+          <div id="viralShortsContainer" class="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1">
+            <!-- Generated clip previews and selection cards appear here -->
+          </div>
+          <button onclick="downloadAllViralShorts()" class="shrink-0 w-full py-2 px-3 rounded-lg bg-white hover:bg-slate-100 text-slate-950 font-extrabold text-xs transition flex items-center justify-center gap-2 shadow-lg cursor-pointer">
+            <span>⬇</span><span>Download All Shorts (Selected Quality)</span>
+          </button>
+        </div>
+        </div>
 
         <!-- Bottom Timeline Panel (Matching Capture 2 Ruler & Track) -->
         <div class="sapphire-card rounded-2xl p-3 space-y-1.5 shrink-0">
@@ -560,24 +582,10 @@
         
 
         <div class="flex-1 min-h-0 space-y-3 overflow-y-auto pr-1">
-<!-- Extracted Viral Shorts Section -->
-          <div class="pt-2 border-t border-white/10 space-y-1.5">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-extrabold text-white">Viral Shorts Ready</span>
-              <span id="shortsBadgeCount" class="px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 text-[10px] font-bold">3 Clips</span>
-            </div>
-
-            <div id="viralShortsContainer" class="space-y-2.5">
-              <!-- Rendered dynamically -->
-            </div>
+          <div class="rounded-xl border border-white/10 bg-[#080d1a] p-3 text-[11px] leading-relaxed text-slate-300">
+            Select a generated clip in the center preview panel. Editing, color finishing and B-Roll settings remain in the left panel.
           </div>
         </div>
-
-        <!-- Bottom Download All Button -->
-        <button onclick="downloadAllViralShorts()" class="flex-shrink-0 mb-2 w-full py-2 px-3 rounded-lg bg-white hover:bg-slate-100 text-slate-950 font-extrabold text-xs transition flex items-center justify-center gap-2 shadow-lg cursor-pointer">
-          <span>⬇</span>
-          <span>Download All Shorts (Selected Quality)</span>
-        </button>
       </section>
 
     </div>
