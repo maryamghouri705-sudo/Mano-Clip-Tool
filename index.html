@@ -2071,7 +2071,7 @@
         head.textContent='Scanning audio for candidate moments…';
         sub.textContent='Checking different parts of the full video for clear, active speech';
         setWorkflowStageProgress(proj,'clips',8);
-        const candidateCount=3;
+        const candidateCount=8;
         const audioStarts=await findHighActivityMoments(proj,candidateCount,duration,pct=>{
           const progress=Math.max(8,Math.min(42,Math.round(pct*0.42)));
           setWorkflowStageProgress(proj,'clips',progress);
@@ -2116,6 +2116,42 @@
           const analysis=scoreViralTranscript(transcript,candidate.endSec-candidate.startSec);
           return {...candidate,...analysis,transcriptParts:parts,originalIndex:index};
         }).filter(item=>item.wordCount>=5);
+
+        // Second-stage AI ranking runs through a same-origin Cloudflare Pages
+        // Function. The Groq secret never belongs in this public browser file.
+        let secondAiUsed = false;
+        if (ranked.length > 0) {
+          try {
+            const rankResponse = await fetch('/api/rank', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({
+                candidates: ranked.map((item, index) => ({
+                  index,
+                  startSec: item.startSec,
+                  transcript: item.text,
+                  score: item.score
+                }))
+              })
+            });
+            if (!rankResponse.ok) {
+              const problem = await rankResponse.json().catch(() => ({}));
+              throw new Error(problem.error || 'Second AI ranking is not connected.');
+            }
+            const rankData = await rankResponse.json();
+            const aiByIndex = new Map((rankData.ranked || []).map(item => [Number(item.index), item]));
+            ranked.forEach((item, index) => {
+              const ai = aiByIndex.get(index);
+              if (!ai) return;
+              item.score = Number.isFinite(Number(ai.score)) ? Number(ai.score) : item.score;
+              item.aiHook = String(ai.hook || '').trim();
+              item.aiReason = String(ai.reason || '').trim();
+            });
+            secondAiUsed = aiByIndex.size > 0;
+          } catch (rankError) {
+            console.warn('Second AI ranking unavailable; using local transcript scoring:', rankError);
+          }
+        }
         if(!ranked.length) {
           throw new Error('AI could not identify enough clear spoken words in the sampled moments. Please try a video with clearer dialogue or another clip length.');
         }
@@ -2138,14 +2174,14 @@
             duration:formatTime(Math.max(1,Math.min(totalDuration,item.startSec+duration)-item.startSec)),
             startSec:item.startSec, endSec:Math.min(totalDuration,item.startSec+duration),
             hook:hook||('Spoken moment '+(idx+1)),
-            reason:'AI speech analysis: '+(reasons.join(', ')||'clear spoken content')+'. Score reflects transcript signals, not a guarantee of virality.',
+            reason:(item.aiReason ? 'Second AI: '+item.aiReason+'. ' : 'Local transcript ranking: '+(reasons.join(', ')||'clear spoken content')+'. ')+'Score is an estimate, not a guarantee of virality.',
             category:'speech-ai', lines:[]
           };
         });
         if(!proj.clips.length) throw new Error('AI did not produce any usable clips. Please try again.');
         fill.style.width='100%';
         head.textContent='AI-ranked spoken clips are ready';
-        sub.textContent='Compared '+candidates.length+' candidate moments using multilingual speech recognition · selected '+proj.clips.length;
+        sub.textContent='Compared '+candidates.length+' candidate moments · '+(secondAiUsed?'second AI ranking completed':'local ranking used; connect free AI service for second-stage ranking')+' · selected '+proj.clips.length;
         renderTimelineClips();
         renderViralShortsPanel();
         selectViralClip(0,false);
@@ -2153,7 +2189,7 @@
         workflow.progress.clips=100;
         workflow.stage=Math.max(workflow.stage,1);
         updateWorkflowProgress();
-        showToast('AI speech analysis completed ✓ '+proj.clips.length+' clips selected from '+candidates.length+' candidate moments.');
+        showToast((secondAiUsed?'Two-stage AI analysis completed ✓ ':'Speech analysis completed · second AI not connected yet · ')+proj.clips.length+' clips selected.');
       } catch(err) {
         proj.clips=originalClips;
         console.error('AI Viral Clips analysis error:',err);
