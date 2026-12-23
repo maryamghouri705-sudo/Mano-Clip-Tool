@@ -2071,7 +2071,7 @@
         head.textContent='Scanning audio for candidate moments…';
         sub.textContent='Checking different parts of the full video for clear, active speech';
         setWorkflowStageProgress(proj,'clips',8);
-        const candidateCount=8;
+        const candidateCount=6;
         const audioStarts=await findHighActivityMoments(proj,candidateCount,duration,pct=>{
           const progress=Math.max(8,Math.min(42,Math.round(pct*0.42)));
           setWorkflowStageProgress(proj,'clips',progress);
