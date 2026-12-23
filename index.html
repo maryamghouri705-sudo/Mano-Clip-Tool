@@ -339,6 +339,27 @@
                       </div>
           
                     </div>
+                    <div class="rounded-xl border border-violet-400/25 bg-[#080d1a] p-3 space-y-2">
+                      <h3 class="text-xs font-extrabold text-violet-200">COLOR & VIDEO FINISHING</h3>
+                      <p class="text-[10px] text-slate-400">Adjust the picture before exporting. Defaults keep the original look.</p>
+                      <div class="space-y-1">
+                        <div class="flex justify-between text-[10px] text-slate-300"><label for="brightnessEdit">Brightness</label><span id="brightnessEditValue">100%</span></div>
+                        <input id="brightnessEdit" type="range" min="70" max="130" value="100" step="1" oninput="document.getElementById('brightnessEditValue').textContent=this.value+'%'" class="w-full accent-violet-400"/>
+                      </div>
+                      <div class="space-y-1">
+                        <div class="flex justify-between text-[10px] text-slate-300"><label for="contrastEdit">Contrast</label><span id="contrastEditValue">100%</span></div>
+                        <input id="contrastEdit" type="range" min="70" max="140" value="100" step="1" oninput="document.getElementById('contrastEditValue').textContent=this.value+'%'" class="w-full accent-violet-400"/>
+                      </div>
+                      <div class="space-y-1">
+                        <div class="flex justify-between text-[10px] text-slate-300"><label for="saturationEdit">Color saturation</label><span id="saturationEditValue">100%</span></div>
+                        <input id="saturationEdit" type="range" min="0" max="150" value="100" step="1" oninput="document.getElementById('saturationEditValue').textContent=this.value+'%'" class="w-full accent-violet-400"/>
+                      </div>
+                      <div class="space-y-1">
+                        <div class="flex justify-between text-[10px] text-slate-300"><label for="warmthEdit">Warmth</label><span id="warmthEditValue">0%</span></div>
+                        <input id="warmthEdit" type="range" min="0" max="40" value="0" step="1" oninput="document.getElementById('warmthEditValue').textContent=this.value+'%'" class="w-full accent-violet-400"/>
+                      </div>
+                      <button type="button" onclick="resetColorFinishing()" class="w-full rounded-lg border border-white/15 py-1.5 text-[10px] font-bold text-slate-200 hover:bg-white/5">Reset color adjustments</button>
+                    </div>
           
                     <div id="brollControlsCard" class="rounded-xl border border-cyan-400/30 bg-[#080d1a] p-3 space-y-2">
                       <div class="flex items-center justify-between gap-3">
@@ -1575,6 +1596,16 @@
       next.classList.toggle('opacity-40',next.disabled); next.classList.toggle('cursor-not-allowed',next.disabled);
     }
 
+    function resetColorFinishing() {
+      const defaults = { brightnessEdit:100, contrastEdit:100, saturationEdit:100, warmthEdit:0 };
+      Object.entries(defaults).forEach(([id,value]) => {
+        const input=document.getElementById(id), label=document.getElementById(id+'Value');
+        if(input) input.value=value;
+        if(label) label.textContent=value+'%';
+      });
+      showToast('Color adjustments reset to original.');
+    }
+
     async function applyEditingStage(proj) {
       if (!proj || !proj.isRealVideo || !Array.isArray(proj.clips) || !proj.clips.length) {
         showToast('Editing cannot be applied yet. Please create Viral Clips first.');
@@ -1598,10 +1629,14 @@
       const subject = document.getElementById('subjectTrackSelect')?.value || 'Center Crop';
       const quality = document.getElementById('qualitySelect')?.value || '1080p';
       const zoom = Math.max(1, Math.min(1.4, Number(document.getElementById('zoomLevelSelect')?.value || 1)));
-      showEditingProgress(45, 'Applying frame, crop and subject framing…');
+      const brightness = Math.max(70, Math.min(130, Number(document.getElementById('brightnessEdit')?.value || 100)));
+      const contrast = Math.max(70, Math.min(140, Number(document.getElementById('contrastEdit')?.value || 100)));
+      const saturation = Math.max(0, Math.min(150, Number(document.getElementById('saturationEdit')?.value || 100)));
+      const warmth = Math.max(0, Math.min(40, Number(document.getElementById('warmthEdit')?.value || 0)));
+      showEditingProgress(45, 'Applying frame, crop, subject framing and color finishing…');
       await waitForVisibleProgress();
-      proj.editSettings = { ratio, subject, quality, zoom, appliedAt: Date.now() };
-      showEditingProgress(75, 'Saving export quality and zoom settings…');
+      proj.editSettings = { ratio, subject, quality, zoom, brightness, contrast, saturation, warmth, appliedAt: Date.now() };
+      showEditingProgress(75, 'Saving color correction and final export settings…');
       await waitForVisibleProgress();
       const hasCaptions = proj.clips.some(clip => Array.isArray(clip.lines) && clip.lines.length);
       if (report) {
@@ -1612,6 +1647,8 @@
           '<div>✓ Subject framing: ' + subject + '</div>' +
           '<div>✓ Export quality: ' + quality + '</div>' +
           '<div>✓ Zoom: ' + zoom.toFixed(2) + 'x</div>' +
+          '<div>✓ Brightness: ' + brightness + '% · Contrast: ' + contrast + '%</div>' +
+          '<div>✓ Saturation: ' + saturation + '% · Warmth: ' + warmth + '%</div>' +
           '<div>' + (hasCaptions ? '✓ Existing caption overlays will be included' : '• Captions: no transcript captions are available in these clips yet') + '</div>' +
           '<div class="mt-1 text-emerald-300 font-bold">Settings saved and will be used when rendering.</div>';
       }
@@ -2876,7 +2913,15 @@
               const ch = (height / baseScale) / zoomFactor;
               const sx = Math.max(0, Math.min(sw - cw, focusX * sw - cw / 2));
               const sy = Math.max(0, Math.min(sh - ch, focusY * sh - ch / 2));
+              const finish = proj.editSettings || {};
+              const brightness = Math.max(70, Math.min(130, Number(finish.brightness ?? 100)));
+              const contrast = Math.max(70, Math.min(140, Number(finish.contrast ?? 100)));
+              const saturation = Math.max(0, Math.min(150, Number(finish.saturation ?? 100)));
+              const warmth = Math.max(0, Math.min(40, Number(finish.warmth ?? 0)));
+              ctx.save();
+              ctx.filter = 'brightness(' + brightness + '%) contrast(' + contrast + '%) saturate(' + saturation + '%) sepia(' + warmth + '%)';
               ctx.drawImage(source, sx, sy, cw, ch, 0, 0, width, height);
+              ctx.restore();
             } else if (!proj.isRealVideo) {
               const grad = ctx.createLinearGradient(0, 0, width, height);
               grad.addColorStop(0, '#070b14'); grad.addColorStop(0.5, '#0f172a'); grad.addColorStop(1, '#064e3b');
