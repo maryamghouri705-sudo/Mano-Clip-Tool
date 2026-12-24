@@ -110,7 +110,14 @@
         align-self: stretch;
         border-radius: 0.8rem;
       }
-      #studioView > div.grid > section:first-child { padding: 0.5rem; gap: 0.55rem; }
+      #studioView > div.grid > section:first-child { padding: 0.35rem; gap: 0.35rem; }
+      #studioView > div.grid > section:first-child > div { min-width: 0; }
+      #studioView > div.grid > section:first-child .flex.items-center.justify-between { gap: 0.25rem; flex-wrap: wrap; }
+      #studioView > div.grid > section:first-child select { width: 100%; max-width: 7.25rem; min-width: 0; padding: 0.25rem 0.3rem; font-size: 9px; }
+      #studioView > div.grid > section:first-child label { font-size: 9px; }
+      #studioView > div.grid > section:first-child .rounded-xl, #studioView > div.grid > section:first-child .rounded-2xl { padding: 0.4rem; border-radius: 0.45rem; }
+      #studioView > div.grid > section:first-child input[type=range] { height: 0.8rem; }
+      #studioView > div.grid > section:first-child button { padding: 0.3rem 0.4rem; font-size: 9px; }
       #studioView > div.grid > section:first-child .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.65rem; }
       #studioView > div.grid > section:first-child .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.5rem; }
       #studioView > div.grid > section:first-child .space-y-2 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.35rem; }
@@ -121,7 +128,10 @@
       #studioView > div.grid > section:first-child .text-xs { font-size: 10px; }
       #studioView > div.grid > section:first-child [class~="text-[11px]"] { font-size: 9px; }
       #studioView > div.grid > section:first-child [class~="text-[10px]"] { font-size: 9px; }
-      #studioView > div.grid > section:last-child { padding: 0.5rem; gap: 0.5rem; }
+      #studioView > div.grid > section:last-child { padding: 0.35rem; gap: 0.35rem; }
+      #studioView > div.grid > section:last-child > div { min-width: 0; }
+      #studioView > div.grid > section:last-child button { padding: 0.3rem 0.35rem; font-size: 9px; }
+      #studioView > div.grid > section:last-child p { font-size: 9px; line-height: 1.25; }
       #studioView > div.grid > section:last-child .rounded-xl { border-radius: 0.6rem; }
       #studioView > div.grid > section:last-child .text-xs { font-size: 10px; }
       #studioView #previewFrame { height: min(36vh, 310px) !important; max-height: 310px !important; }
@@ -130,7 +140,7 @@
     }
     @media (max-width: 1023px) {
       #studioView > div.grid > section:first-child,
-      #studioView > div.grid > section:last-child { padding: 0.65rem; }
+      #studioView > div.grid > section:last-child { padding: 0.5rem; }
       #studioView #viralShortsContainer { max-height: 260px; }
     }
 
@@ -318,7 +328,7 @@
     <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5 p-2.5 max-w-[1650px] w-full mx-auto overflow-y-auto lg:overflow-hidden">
       
       <!-- LEFT COLUMN: Viral Clips Controls (Matching Capture 2) -->
-      <section class="lg:col-span-3 sapphire-card rounded-xl p-2 flex flex-col justify-between space-y-2 min-h-0 overflow-y-auto max-h-none lg:max-h-full">
+      <section class="lg:col-span-2 sapphire-card rounded-lg p-1.5 flex flex-col justify-between space-y-1.5 min-h-0 overflow-y-auto max-h-none lg:max-h-full">
         <div class="space-y-4">
           <!-- Header + Badge -->
           <div class="flex items-center justify-between">
@@ -465,7 +475,7 @@
       </section>
 
       <!-- CENTER COLUMN: 9:16 Player + Full Working Audio Bar + Timeline -->
-      <section class="lg:col-span-6 flex flex-col gap-1.5 min-h-0 overflow-visible lg:overflow-hidden">
+      <section class="lg:col-span-8 flex flex-col gap-1.5 min-h-0 overflow-visible lg:overflow-hidden">
         
         <!-- Dual preview frames: uploaded original video and generated clips -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-1.5 flex-1 min-h-0">
@@ -608,7 +618,7 @@
       </section>
 
       <!-- RIGHT COLUMN: Clip & Framing + Extracted Viral Shorts List -->
-      <section class="lg:col-span-3 sapphire-card rounded-xl p-2 flex flex-col gap-1.5 h-auto lg:h-full max-h-none lg:max-h-full min-h-0 overflow-visible lg:overflow-hidden">
+      <section class="lg:col-span-2 sapphire-card rounded-lg p-1.5 flex flex-col gap-1 h-auto lg:h-full max-h-none lg:max-h-full min-h-0 overflow-visible lg:overflow-hidden">
                 <!-- Workflow navigation moved to the right panel as requested. -->
                 <div class="shrink-0 rounded-xl border border-cyan-400/25 bg-[#080d1a] p-2.5 space-y-2">
                   <div class="text-[10px] font-extrabold tracking-wider text-cyan-300">WORKFLOW STEPS</div>
