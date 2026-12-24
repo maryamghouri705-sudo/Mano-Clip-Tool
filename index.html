@@ -572,6 +572,7 @@
           <div class="flex items-center justify-between shrink-0">
             <span class="text-xs font-extrabold text-white">Selected Short Preview</span>
             <span id="shortsBadgeCount" class="px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 text-[10px] font-bold">0 Clips</span>
+            <span id="selectedShortTiming" class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[9px] font-bold">Select a Short</span>
           </div>
           <div class="relative w-full aspect-[9/16] max-h-[230px] mx-auto rounded-xl overflow-hidden bg-black border border-emerald-400/30 flex items-center justify-center">
             <video id="selectedClipVideoElement" class="w-full h-full object-contain" playsinline muted controls></video>
@@ -2330,40 +2331,63 @@
       }
     }
     let clipPreviewRequestId = 0;
-    function updateSelectedClipVideoPreview(idx) {
-      const proj = getActiveProject();
-      const preview = document.getElementById('selectedClipVideoElement');
-      const placeholder = document.getElementById('selectedClipVideoPlaceholder');
-      if (!preview || !proj || !proj.isRealVideo || !proj.videoUrl || !proj.clips?.length) {
-        if (preview) { preview.pause(); preview.removeAttribute('src'); preview.load(); }
-        if (placeholder) placeholder.classList.remove('hidden');
-        return;
-      }
-
-      const clip = proj.clips[idx] || proj.clips[0];
-      const start = Math.max(0, Number(clip.startSec) || 0);
-      const durationText = String(clip.duration || '');
+    function getSelectedClipBounds(clip) {
+      const start = Math.max(0, Number(clip?.startSec) || 0);
+      const durationText = String(clip?.duration || '');
       const durationParts = durationText.split(':').map(Number);
       const parsedDuration = durationParts.length > 1
         ? durationParts.reduce((total, part) => total * 60 + (Number.isFinite(part) ? part : 0), 0)
         : (Number(durationText) || 0);
-      const clipLength = Math.max(1, Number(clip.endSec) > start
+      const duration = Math.max(1, Number(clip?.endSec) > start
         ? Number(clip.endSec) - start
         : (parsedDuration || Number(state.clipLengthSec) || 30));
-      const end = start + clipLength;
-      const clipSource = proj.videoUrl + '#t=' + start.toFixed(3) + ',' + end.toFixed(3);
-      const clipKey = proj.id + ':' + idx + ':' + start + ':' + end;
+      return { start, end: start + duration, duration };
+    }
+
+    function updateSelectedClipVideoPreview(idx) {
+      const proj = getActiveProject();
+      const preview = document.getElementById('selectedClipVideoElement');
+      const placeholder = document.getElementById('selectedClipVideoPlaceholder');
+      const timing = document.getElementById('selectedShortTiming');
+      if (!preview || !proj || !proj.isRealVideo || !proj.videoUrl || !proj.clips?.length) {
+        if (preview) { preview.pause(); preview.removeAttribute('src'); preview.load(); }
+        if (placeholder) placeholder.classList.remove('hidden');
+        if (timing) timing.textContent = 'Select a Short';
+        return;
+      }
+
+      const clip = proj.clips[idx] || proj.clips[0];
+      const bounds = getSelectedClipBounds(clip);
+      const clipKey = proj.id + ':' + idx + ':' + bounds.start + ':' + bounds.end;
 
       if (placeholder) placeholder.classList.add('hidden');
       preview.pause();
       preview.muted = true;
-      preview.controls = true;
-      preview.ontimeupdate = null;
-      if (preview.dataset.clipKey !== clipKey) {
+      preview.controls = false;
+      preview.ontimeupdate = () => {
+        const limit = Number(preview.dataset.clipEnd);
+        if (Number.isFinite(limit) && preview.currentTime >= limit - 0.08) {
+          preview.pause();
+          try { preview.currentTime = limit; } catch (_) {}
+        }
+      };
+      preview.dataset.clipStart = String(bounds.start);
+      preview.dataset.clipEnd = String(bounds.end);
+      if (timing) {
+        const fmt = value => {
+          const n = Math.max(0, Math.floor(value));
+          return String(Math.floor(n / 60)).padStart(2,'0') + ':' + String(n % 60).padStart(2,'0');
+        };
+        timing.textContent = 'SHORT ' + (idx + 1) + ' · ' + fmt(bounds.duration) + ' · ' + fmt(bounds.start) + '–' + fmt(bounds.end);
+      }
+
+      if (preview.dataset.clipKey !== clipKey || preview.dataset.projectUrl !== proj.videoUrl) {
         preview.dataset.clipKey = clipKey;
         preview.dataset.projectUrl = proj.videoUrl;
-        preview.src = clipSource;
+        preview.src = proj.videoUrl;
         preview.load();
+      } else if (preview.readyState >= 1) {
+        try { preview.currentTime = bounds.start; } catch (_) {}
       }
     }
 
@@ -2389,7 +2413,7 @@
           try {
             if (clipPreview.readyState < 1) {
               await new Promise((resolve, reject) => {
-                const timer = setTimeout(() => { cleanup(); reject(new Error('Selected Short preview is taking too long to load.')); }, 15000);
+                const timer = setTimeout(() => { cleanup(); reject(new Error('Selected Short preview is taking too long to load.')); }, 20000);
                 const ready = () => { cleanup(); resolve(); };
                 const failed = () => { cleanup(); reject(new Error('Selected Short preview could not load.')); };
                 const cleanup = () => {
@@ -2399,6 +2423,23 @@
                 };
                 clipPreview.addEventListener('loadedmetadata', ready, { once: true });
                 clipPreview.addEventListener('error', failed, { once: true });
+              });
+            }
+            if (requestId !== clipPreviewRequestId) return;
+            const bounds = getSelectedClipBounds(clip);
+            if (Math.abs(clipPreview.currentTime - bounds.start) > 0.15) {
+              await new Promise((resolve, reject) => {
+                const timer = setTimeout(() => { cleanup(); reject(new Error('Could not seek to the selected Short start.')); }, 10000);
+                const seeked = () => { cleanup(); resolve(); };
+                const failed = () => { cleanup(); reject(new Error('Selected Short preview seek failed.')); };
+                const cleanup = () => {
+                  clearTimeout(timer);
+                  clipPreview.removeEventListener('seeked', seeked);
+                  clipPreview.removeEventListener('error', failed);
+                };
+                clipPreview.addEventListener('seeked', seeked, { once: true });
+                clipPreview.addEventListener('error', failed, { once: true });
+                try { clipPreview.currentTime = bounds.start; } catch (err) { cleanup(); reject(err); }
               });
             }
             if (requestId !== clipPreviewRequestId) return;
