@@ -3326,14 +3326,17 @@
             '4K': { fps: 12, videoBitsPerSecond: 24000000 }
           }[quality] || { fps: 24, videoBitsPerSecond: 8000000 };
           const fps = exportProfile.fps;
-          const manualFrameCapture = proj.isRealVideo &&
-            typeof HTMLCanvasElement.prototype.captureStream === 'function' &&
-            typeof MediaStreamTrack !== 'undefined' &&
-            typeof MediaStreamTrack.prototype.requestFrame === 'function';
-          canvasStream = canvas.captureStream(manualFrameCapture ? 0 : fps);
+          canvasStream = canvas.captureStream(proj.isRealVideo ? 0 : fps);
+          let videoTrack = canvasStream.getVideoTracks()[0];
+          let canRequestFrame = !!(proj.isRealVideo && videoTrack && typeof videoTrack.requestFrame === 'function');
+          // Some browsers expose requestFrame only on the returned track instance.
+          // If unavailable, fall back to timed capture so the export cannot be blank.
+          if (proj.isRealVideo && !canRequestFrame) {
+            canvasStream.getTracks().forEach(track => track.stop());
+            canvasStream = canvas.captureStream(fps);
+            videoTrack = canvasStream.getVideoTracks()[0];
+          }
           const tracks = [...canvasStream.getVideoTracks()];
-          const videoTrack = tracks[0];
-          const canRequestFrame = !!(manualFrameCapture && videoTrack && typeof videoTrack.requestFrame === 'function');
 
           if (proj.isRealVideo) {
             const AudioContextClass = window.AudioContext || window.webkitAudioContext;
