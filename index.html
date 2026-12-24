@@ -563,6 +563,7 @@
             <div class="flex items-center justify-between text-[9px] font-mono text-slate-400"><span>SHORT TIMELINE</span><span id="shortTimelineReadout">0:00 / 0:00</span></div>
             <input id="shortTimelineSlider" type="range" min="0" max="100" value="0" oninput="seekShortTimeline(this.value)" class="w-full accent-emerald-400 h-1.5 cursor-pointer" aria-label="Seek selected short" />
             <div class="flex justify-between text-[8px] font-mono text-slate-500"><span>0:00</span><span id="shortTimelineEnd">0:00</span></div>
+            <button id="shortTimelinePlayBtn" type="button" onclick="toggleSelectedShortPlayback()" class="w-full rounded-md border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/20">▶ Play Short</button>
           </div>
           <div id="viralShortsContainer" class="flex-1 min-h-[100px] max-h-[220px] overflow-y-auto space-y-2 pr-1">
             <!-- Generated clip selection cards appear here -->
@@ -2414,6 +2415,9 @@
       preview.pause();
       preview.muted = true;
       preview.controls = false;
+      preview.onplay = updateShortTimelinePlayButton;
+      preview.onpause = updateShortTimelinePlayButton;
+      preview.onended = updateShortTimelinePlayButton;
       preview.ontimeupdate = () => {
         const limit = Number(preview.dataset.clipEnd);
         if (Number.isFinite(limit) && preview.currentTime >= limit - 0.08) {
@@ -2436,6 +2440,7 @@
       if (shortEnd) shortEnd.textContent = formatTime(bounds.duration);
       if (shortReadout) shortReadout.textContent = '0:00 / ' + formatTime(bounds.duration);
       if (shortSlider) shortSlider.value = 0;
+      updateShortTimelinePlayButton();
 
       if (preview.dataset.clipKey !== clipKey || preview.dataset.projectUrl !== proj.videoUrl) {
         preview.dataset.clipKey = clipKey;
@@ -2447,7 +2452,43 @@
       }
     }
 
-    async function selectViralClip(idx, autoPlay = true) {
+    function updateShortTimelinePlayButton() {
+      const preview = document.getElementById('selectedClipVideoElement');
+      const button = document.getElementById('shortTimelinePlayBtn');
+      if (!button) return;
+      const playing = !!preview && !preview.paused && !preview.ended;
+      button.textContent = playing ? '❚❚ Pause Short' : '▶ Play Short';
+      button.setAttribute('aria-label', playing ? 'Pause selected short' : 'Play selected short');
+    }
+
+    async function toggleSelectedShortPlayback() {
+      const preview = document.getElementById('selectedClipVideoElement');
+      if (!preview || !preview.src) {
+        showToast('Select a Short first.');
+        return;
+      }
+      const start = Number(preview.dataset.clipStart) || 0;
+      const end = Number(preview.dataset.clipEnd) || preview.duration;
+      if (!Number.isFinite(end) || end <= start) {
+        showToast('Selected Short is not ready yet.');
+        return;
+      }
+      try {
+        if (!preview.paused && !preview.ended) {
+          preview.pause();
+        } else {
+          if (preview.ended || preview.currentTime >= end - 0.08 || preview.currentTime < start) {
+            preview.currentTime = start;
+          }
+          await preview.play();
+        }
+      } catch (err) {
+        showToast(err.message || 'Could not play the selected Short.');
+      }
+      updateShortTimelinePlayButton();
+    }
+
+    async function selectViralClip(idx, autoPlay = false) {
       audioEngine.unlock();
       const requestId = ++clipPreviewRequestId;
       state.selectedClipIdx = idx;
