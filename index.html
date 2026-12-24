@@ -480,6 +480,7 @@
             
             <!-- Real HTML5 Video Element (Full Unmuted Audio) -->
             <video id="realVideoElement" class="w-full h-full object-contain bg-black hidden" playsinline></video>
+            <iframe id="studioExternalVideoFrame" class="hidden absolute inset-0 w-full h-full bg-black" title="External video player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
 
             <!-- Built-In Studio Demo Canvas (For Sample Project 001) -->
             <canvas id="sampleStudioCanvas" class="w-full h-full block"></canvas>
@@ -1703,10 +1704,28 @@
     }
 
     function createFromPasteUrl() {
-      previewVideoUrl();
-      showToast('Preview mode only — this link has not been imported as an editable video.');
+      const raw = (document.getElementById('pasteUrlInput')?.value || '').trim();
+      if (!raw) { showToast('Please paste a video URL first.'); return; }
+      let u;
+      try { u = new URL(raw); if (!['http:','https:'].includes(u.protocol)) throw new Error('bad url'); }
+      catch (_) { showToast('Please enter a valid http/https video URL.'); return; }
+      const host = u.hostname.toLowerCase().replace(/^www\./, '');
+      let embed = '';
+      if (host === 'youtu.be') { const id = u.pathname.split('/').filter(Boolean)[0]; if (id) embed = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id); }
+      else if (['youtube.com','m.youtube.com','music.youtube.com'].includes(host)) { let id = u.searchParams.get('v'); const parts = u.pathname.split('/').filter(Boolean); if (!id && ['shorts','embed','live'].includes(parts[0])) id = parts[1]; if (id) embed = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id); }
+      else if (host === 'vimeo.com' || host === 'player.vimeo.com') { const id = u.pathname.split('/').filter(Boolean).find(part => /^\d+$/.test(part)); if (id) embed = 'https://player.vimeo.com/video/' + id; }
+      const isDirect = ['.mp4','.webm','.ogv','.mov'].some(ext => u.pathname.toLowerCase().endsWith(ext));
+      if (!embed && !isDirect) { showToast('This link cannot be opened in the main player. Try YouTube, Vimeo, or a direct MP4/WebM/MOV link.', 9000); return; }
+      audioEngine.unlock();
+      const nextCode = String(state.projects.length + 1).padStart(3, '0');
+      const project = { id: 'proj-' + Date.now(), code: nextCode, title: nextCode, subtitle: 'Linked Video Project', duration: '00:00', aspect: '9:16', isRealVideo: isDirect, videoUrl: isDirect ? u.href : '', externalEmbedUrl: embed, sourceUrl: u.href, brollItems: [], brollEnabled: false, workflow: { video: isDirect, clips: false, edit: false, broll: false, render: false, stage: 0, progress: {} } };
+      state.projects.unshift(project);
+      closeNewProjectModal();
+      document.getElementById('pasteUrlInput').value = '';
+      renderProjectsGrid();
+      openStudioForProject(project.id, false);
+      showToast(embed ? 'External video opened in the main player. Playback depends on the source site.' : 'Direct video opened in the main player. Check playback before editing.');
     }
-
     // =========================================================================
     // 6. STUDIO EDITOR & AUDIO PLAYBACK CONTROLS
     // =========================================================================
@@ -1970,8 +1989,16 @@
 
       const videoEl = document.getElementById('realVideoElement');
       const sampleCanvas = document.getElementById('sampleStudioCanvas');
+      const externalFrame = document.getElementById('studioExternalVideoFrame');
+      if (externalFrame) { externalFrame.removeAttribute('src'); externalFrame.classList.add('hidden'); }
 
-      if (proj.isRealVideo && proj.videoUrl) {
+      if (proj.externalEmbedUrl) {
+        videoEl.pause(); videoEl.removeAttribute('src'); videoEl.load(); videoEl.classList.add('hidden'); sampleCanvas.classList.add('hidden');
+        if (externalFrame) { externalFrame.src = proj.externalEmbedUrl; externalFrame.classList.remove('hidden'); }
+        state.isPlaying = false; updatePlaybackIcons();
+        const status = document.getElementById('workflowStageHelp');
+        if (status) status.textContent = 'External player preview only. This source does not provide an editable video stream to the clipping tools.';
+      } else if (proj.isRealVideo && proj.videoUrl) {
         videoEl.pause();
         videoEl.preload = 'metadata';
         videoEl.playsInline = true;
