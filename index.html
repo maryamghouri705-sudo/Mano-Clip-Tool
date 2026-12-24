@@ -593,9 +593,19 @@
           <div id="viralShortsContainer" class="flex-1 min-h-[100px] max-h-[220px] overflow-y-auto space-y-2 pr-1">
             <!-- Generated clip selection cards appear here -->
           </div>
-          <button onclick="downloadAllViralShorts()" class="shrink-0 w-full py-2 px-3 rounded-lg bg-white hover:bg-slate-100 text-slate-950 font-extrabold text-xs transition flex items-center justify-center gap-2 shadow-lg cursor-pointer">
-            <span>⬇</span><span>Download All Shorts (Selected Quality)</span>
-          </button>
+          <div id="shortDownloader" class="w-full shrink-0 rounded-lg border border-emerald-400/25 bg-[#080d1a] px-2 py-1.5 space-y-1">
+            <div class="flex items-center justify-between gap-2 text-[9px]">
+              <span id="shortDownloadTitle" class="font-extrabold text-white">SHORT 1 · READY</span>
+              <span id="shortDownloadStatus" class="text-slate-400">Ready to download</span>
+            </div>
+            <div class="h-1.5 w-full rounded-full bg-slate-700 overflow-hidden">
+              <div id="shortDownloadProgress" class="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-200" style="width:0%"></div>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span id="shortDownloadPercent" class="text-[8px] font-mono text-slate-500">0%</span>
+              <button id="shortDownloadButton" type="button" onclick="downloadNextShort()" class="px-3 py-1 rounded-md emerald-cyan-btn text-slate-950 text-[10px] font-extrabold whitespace-nowrap cursor-pointer">⬇ Download Short 1</button>
+            </div>
+          </div>
         <!-- Bottom Timeline Panel (Matching Capture 2 Ruler & Track) -->
         <div id="timelinePanel" class="sapphire-card rounded-lg px-2 py-1 space-y-0.5 shrink-0">
           <div class="flex items-center justify-between leading-none">
@@ -2583,23 +2593,60 @@
         container.appendChild(card);
       });
 
-      // One grouped row for all three downloads, rather than a large button on every card.
-      let group = document.getElementById('shortDownloadButtons');
-      if (!group) {
-        group = document.createElement('div');
-        group.id = 'shortDownloadButtons';
-        group.className = 'grid grid-cols-3 gap-1.5 mt-1.5';
-        container.parentElement.appendChild(group);
+      refreshShortDownloader();
+    }
+
+    function refreshShortDownloader() {
+      const proj = getActiveProject();
+      const title = document.getElementById('shortDownloadTitle');
+      const status = document.getElementById('shortDownloadStatus');
+      const bar = document.getElementById('shortDownloadProgress');
+      const percent = document.getElementById('shortDownloadPercent');
+      const button = document.getElementById('shortDownloadButton');
+      if (!proj || !proj.clips?.length || !title || !status || !bar || !percent || !button) return;
+      let idx = state.selectedClipIdx || 0;
+      if (shortDownloadState[idx]?.status === 'done') {
+        const next = proj.clips.findIndex((_, i) => shortDownloadState[i]?.status !== 'done');
+        if (next >= 0) idx = next;
       }
-      group.innerHTML = proj.clips.map((clip, idx) => {
-        const dl = shortDownloadState[idx] || { status: 'idle' };
-        const done = dl.status === 'done';
-        const busy = dl.status === 'working';
-        return `<button type="button" onclick="downloadSingleShort(${idx})" ${busy ? 'disabled' : ''}
-          class="min-w-0 py-1.5 px-1 rounded-md ${done ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : busy ? 'bg-slate-700 text-slate-400' : 'emerald-cyan-btn text-slate-950'} text-[10px] font-extrabold cursor-pointer disabled:opacity-70">
-          ${done ? '✓ Short ' + (idx + 1) : busy ? '… Short ' + (idx + 1) : '⬇ Short ' + (idx + 1)}
-        </button>`;
-      }).join('');
+      const dl = shortDownloadState[idx] || { status: 'idle', percent: 0 };
+      const doneCount = proj.clips.filter((_, i) => shortDownloadState[i]?.status === 'done').length;
+      title.textContent = doneCount === proj.clips.length ? 'ALL SHORTS COMPLETE' : `SHORT ${idx + 1} · ${dl.status === 'working' ? 'DOWNLOADING' : 'READY'}`;
+      status.textContent = dl.status === 'done' ? 'Downloaded successfully' : dl.status === 'working' ? (dl.phase || 'Downloading…') : dl.status === 'error' ? 'Download failed · Retry' : `${doneCount} / ${proj.clips.length} downloaded`;
+      bar.style.width = `${dl.percent || 0}%`;
+      bar.className = `h-full rounded-full transition-all duration-200 ${dl.status === 'done' ? 'bg-emerald-400' : dl.status === 'error' ? 'bg-rose-400' : 'bg-gradient-to-r from-emerald-400 to-cyan-400'}`;
+      percent.textContent = `${dl.percent || 0}%`;
+      button.disabled = exportQueueRunning || dl.status === 'working' || doneCount === proj.clips.length;
+      button.textContent = doneCount === proj.clips.length ? '✓ All Downloaded' : dl.status === 'working' ? 'Downloading…' : `⬇ Download Short ${idx + 1}`;
+      button.className = `px-3 py-1 rounded-md ${doneCount === proj.clips.length ? 'bg-emerald-500/20 text-emerald-300' : 'emerald-cyan-btn text-slate-950'} text-[10px] font-extrabold whitespace-nowrap cursor-pointer disabled:opacity-60`;
+    }
+
+    async function downloadNextShort() {
+      if (exportQueueRunning) return;
+      const proj = getActiveProject();
+      if (!proj || !proj.clips?.length) return;
+      let idx = state.selectedClipIdx || 0;
+      if (shortDownloadState[idx]?.status === 'done') {
+        const next = proj.clips.findIndex((_, i) => shortDownloadState[i]?.status !== 'done');
+        if (next < 0) { refreshShortDownloader(); showToast('All Shorts have already been downloaded.'); return; }
+        idx = next;
+      }
+      exportQueueRunning = true;
+      refreshShortDownloader();
+      try {
+        const ok = await downloadSingleShort(idx);
+        if (ok) {
+          const next = proj.clips.findIndex((_, i) => i > idx && shortDownloadState[i]?.status !== 'done');
+          const nextIdx = next >= 0 ? next : proj.clips.findIndex((_, i) => shortDownloadState[i]?.status !== 'done');
+          if (nextIdx >= 0) {
+            selectViralClip(nextIdx, false);
+            showToast(`Short ${idx + 1} complete. Short ${nextIdx + 1} is ready next.`);
+          }
+        }
+      } finally {
+        exportQueueRunning = false;
+        refreshShortDownloader();
+      }
     }
 
     function updateShortDownloadUI(idx, patch) {
@@ -2621,15 +2668,7 @@
       if (time) time.textContent = dl.status === 'done' ? '100%' : `${formatTime(dl.elapsed || 0)} / ${formatTime(dl.duration || state.clipLengthSec)}`;
       if (phase) phase.textContent = dl.status === 'done' ? 'File saved to browser Downloads' : dl.phase || 'Preparing video…';
       if (percent) percent.textContent = `${dl.percent || 0}%`;
-      const group = document.getElementById('shortDownloadButtons');
-      if (group) {
-        const btn = group.children[idx];
-        if (btn) {
-          btn.disabled = dl.status === 'working';
-          btn.className = `min-w-0 py-2 px-1 rounded-lg ${dl.status === 'done' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : dl.status === 'working' ? 'bg-slate-700 text-slate-400' : 'emerald-cyan-btn text-slate-950'} text-[10px] font-extrabold cursor-pointer disabled:opacity-70`;
-          btn.textContent = dl.status === 'done' ? `✓ Short ${idx + 1}` : dl.status === 'working' ? `… Short ${idx + 1}` : `⬇ Short ${idx + 1}`;
-        }
-      }
+      refreshShortDownloader();
     }
 
     // =========================================================================
