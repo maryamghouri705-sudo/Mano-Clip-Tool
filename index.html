@@ -685,9 +685,15 @@
       <div class="space-y-2">
         <label class="text-xs font-bold text-slate-300">Or Paste Video URL</label>
         <div class="flex gap-2">
-          <input id="pasteUrlInput" type="text" placeholder="https://youtube.com/watch?v=..." class="flex-1 px-3.5 py-2.5 rounded-xl sapphire-input text-xs text-white placeholder-slate-500" />
-          <button onclick="createFromPasteUrl()" class="px-4 py-2.5 rounded-xl emerald-cyan-btn text-slate-950 font-extrabold text-xs cursor-pointer">Create</button>
+          <input id="pasteUrlInput" type="url" placeholder="Paste YouTube, Vimeo or direct MP4/WebM link" class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl sapphire-input text-xs text-white placeholder-slate-500" onkeydown="if(event.key==='Enter') previewVideoUrl()" />
+          <button type="button" onclick="previewVideoUrl()" class="px-4 py-2.5 rounded-xl emerald-cyan-btn text-slate-950 font-extrabold text-xs cursor-pointer">Preview</button>
         </div>
+        <div id="urlPreviewStatus" class="text-[11px] text-slate-400" role="status">Paste a link and press Preview. Supported embeds depend on the source website's permissions.</div>
+        <div id="urlPreviewFrame" class="hidden overflow-hidden rounded-xl border border-white/10 bg-black aspect-video">
+          <video id="urlPreviewVideo" class="hidden w-full h-full object-contain" controls playsinline></video>
+          <iframe id="urlPreviewIframe" class="hidden w-full h-full" title="Linked video preview" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        </div>
+        <p class="text-[10px] leading-relaxed text-slate-500">Preview only: a playable preview does not automatically provide a downloadable source for AI clipping. Use videos you own or are authorized to use.</p>
       </div>
     </div>
   </div>
@@ -1634,23 +1640,71 @@
     }
 
 
-    function createFromPasteUrl() {
-      const val = document.getElementById('pasteUrlInput').value.trim();
-      if (!val) {
-        showToast('Please paste a video link first');
+    function previewVideoUrl() {
+      const input = document.getElementById('pasteUrlInput');
+      const status = document.getElementById('urlPreviewStatus');
+      const frame = document.getElementById('urlPreviewFrame');
+      const video = document.getElementById('urlPreviewVideo');
+      const iframe = document.getElementById('urlPreviewIframe');
+      const raw = (input?.value || '').trim();
+      const say = (message) => { if (status) status.textContent = message; };
+      if (!raw) { say('Please paste a video URL first.'); return; }
+      let u;
+      try {
+        u = new URL(raw);
+        if (!['http:', 'https:'].includes(u.protocol)) throw new Error('protocol');
+      } catch (_) { say('This link is not a valid http/https URL.'); return; }
+
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      video.classList.add('hidden');
+      iframe.removeAttribute('src');
+      iframe.classList.add('hidden');
+      frame.classList.remove('hidden');
+
+      const host = u.hostname.toLowerCase().replace(/^www\\./, '');
+      let embed = '';
+      if (host === 'youtu.be') {
+        const id = u.pathname.split('/').filter(Boolean)[0];
+        if (id) embed = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id);
+      } else if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'music.youtube.com') {
+        let id = u.searchParams.get('v');
+        const parts = u.pathname.split('/').filter(Boolean);
+        if (!id && ['shorts','embed','live'].includes(parts[0])) id = parts[1];
+        if (id) embed = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id);
+      } else if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+        const match = u.pathname.match(/(?:video\\/)?(\\d+)/);
+        if (match) embed = 'https://player.vimeo.com/video/' + match[1];
+      }
+
+      if (embed) {
+        iframe.src = embed;
+        iframe.classList.remove('hidden');
+        say('Embed preview requested. If the owner or platform blocks embedding, the player may show an error.');
         return;
       }
-      closeNewProjectModal();
-      audioEngine.unlock();
-      const nextCode = String(state.projects.length + 1).padStart(3, '0');
-      const copy = JSON.parse(JSON.stringify(state.projects[0]));
-      copy.id = 'proj-' + Date.now();
-      copy.code = nextCode;
-      copy.title = nextCode;
-      copy.subtitle = 'Linked Video Project';
-      state.projects.unshift(copy);
-      renderProjectsGrid();
-      openStudioForProject(copy.id, true);
+
+      if (/\\.(mp4|webm|ogv|mov)(?:$|\\?)/i.test(u.pathname + u.search)) {
+        video.src = u.href;
+        video.classList.remove('hidden');
+        video.load();
+        video.onerror = () => say('The direct video could not be played. The host may block cross-origin access or the format may be unsupported.');
+        video.onloadedmetadata = () => say('Direct video loaded. You can play it here. AI clipping still requires the actual video file to be accessible to the editor.');
+        say('Trying to load direct video…');
+        return;
+      }
+
+      const knownBlocked = ['facebook.com','fb.watch','instagram.com','tiktok.com','x.com','twitter.com'];
+      const platform = knownBlocked.find(d => host === d || host.endsWith('.' + d));
+      say(platform
+        ? 'This platform often blocks playback inside other websites. Its link is detected, but an in-app preview may not be permitted. Try an authorized direct video file or the platform’s official embed.'
+        : 'This website does not expose a recognized embeddable player or direct video file. The link is detected, but playback cannot be guaranteed.');
+    }
+
+    function createFromPasteUrl() {
+      previewVideoUrl();
+      showToast('Preview mode only — this link has not been imported as an editable video.');
     }
 
     // =========================================================================
