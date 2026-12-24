@@ -3271,12 +3271,16 @@
 
           
           
+          // Use the exact selected clip boundaries for export. The preview/timeline
+          // already honours endSec; ignoring it here could truncate an individual
+          // Short when its stored duration differs from the global clip-length setting.
+          const clipBounds = getSelectedClipBounds(clip);
+          const sourceStartTime = proj.isRealVideo ? clipBounds.start : 0;
           const duration = proj.isRealVideo
-            ? Math.max(0.1, Math.min(state.clipLengthSec || 30, sourceVideo.duration - Math.max(0, clip.startSec || 0)))
-            : Math.max(1, state.clipLengthSec || 30);
+            ? Math.max(0.1, Math.min(clipBounds.duration, sourceVideo.duration - sourceStartTime))
+            : Math.max(1, clipBounds.duration || state.clipLengthSec || 30);
           dlDuration = duration;
           updateShortDownloadUI(idx, { status: 'working', phase: 'Recording clip…', percent: 0, elapsed: 0, duration });
-          const sourceStartTime = proj.isRealVideo ? Math.max(0, clip.startSec || 0) : 0;
           const sourceEndTime = sourceStartTime + duration;
 
           if (proj.isRealVideo && proj.brollEnabled && sourceVideo.duration > duration + 1) {
