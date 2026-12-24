@@ -2409,7 +2409,7 @@
         state.isPlaying = false;
         updatePlaybackIcons();
 
-        if (autoPlay && clipPreview) {
+        if (clipPreview) {
           try {
             if (clipPreview.readyState < 1) {
               await new Promise((resolve, reject) => {
@@ -2443,7 +2443,7 @@
               });
             }
             if (requestId !== clipPreviewRequestId) return;
-            await clipPreview.play();
+            if (autoPlay) await clipPreview.play();
           } catch (err) {
             if (requestId === clipPreviewRequestId) {
               console.warn('Selected Short preview could not start:', err);
