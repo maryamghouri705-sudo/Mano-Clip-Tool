@@ -560,11 +560,6 @@
                 <span id="volumePercentText" class="text-[10px] font-mono text-white w-8 text-right">100%</span>
               </div>
             </div>
-            <div class="flex items-center gap-3 px-3 py-2 rounded-xl bg-[#080d1a] border border-white/5">
-              <label for="zoomLevelSelect" class="text-[11px] font-bold text-slate-300 shrink-0">Zoom</label>
-              <input id="zoomLevelSelect" type="range" min="1" max="1.4" step="0.05" value="1" oninput="updateZoomPreview(this.value)" class="flex-1 accent-cyan-400 h-1.5 cursor-pointer" />
-              <span id="zoomLevelLabel" class="text-[11px] font-mono text-emerald-300 w-10 text-right">1.00x</span>
-            </div>
           </div>
           <div id="originalTimelinePanel" class="w-full mt-1 rounded-lg bg-[#080d1a] border border-cyan-400/20 px-2 py-1.5 space-y-1">
             <div class="flex items-center justify-between text-[9px] font-mono text-slate-400"><span>FULL VIDEO TIMELINE</span><span id="originalTimelineReadout">0:00 / 0:00</span></div>
@@ -600,6 +595,11 @@
             </div>
             <div class="h-1.5 w-full rounded-full bg-slate-700 overflow-hidden">
               <div id="shortDownloadProgress" class="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-200" style="width:0%"></div>
+            </div>
+            <div class="flex items-center gap-2 rounded-md bg-[#101a2a] border border-white/5 px-2 py-1">
+              <label for="zoomLevelSelect" class="text-[10px] font-bold text-slate-300 shrink-0">Short Zoom</label>
+              <input id="zoomLevelSelect" type="range" min="1" max="1.4" step="0.05" value="1" oninput="updateZoomPreview(this.value)" class="flex-1 accent-cyan-400 h-1.5 cursor-pointer" />
+              <span id="zoomLevelLabel" class="text-[10px] font-mono text-emerald-300 w-10 text-right">1.00x</span>
             </div>
             <div class="flex items-center justify-between gap-2">
               <span id="shortDownloadPercent" class="text-[8px] font-mono text-slate-500">0%</span>
@@ -2934,12 +2934,15 @@
     function updateZoomPreview(value) {
       const zoom = Math.max(1, Math.min(1.4, Number(value) || 1));
       const label = document.getElementById('zoomLevelLabel');
-      const video = document.getElementById('realVideoElement');
+      const sourceVideo = document.getElementById('realVideoElement');
+      const shortVideo = document.getElementById('selectedClipVideoElement');
       if (label) label.textContent = zoom.toFixed(2) + 'x';
-      if (video) {
-        video.style.transform = 'scale(' + zoom + ')';
-        video.style.transformOrigin = 'center center';
-      }
+      [sourceVideo, shortVideo].forEach(video => {
+        if (video) {
+          video.style.transform = 'scale(' + zoom + ')';
+          video.style.transformOrigin = 'center center';
+        }
+      });
     }
 
     // =========================================================================
