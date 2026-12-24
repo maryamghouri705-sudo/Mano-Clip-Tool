@@ -2022,8 +2022,15 @@
         if (externalFrame) { externalFrame.src = proj.externalEmbedUrl; externalFrame.classList.remove('hidden'); }
         state.isPlaying = false; updatePlaybackIcons();
         const status = document.getElementById('workflowStageHelp');
-        if (status) status.textContent = 'External player preview only. This source does not provide an editable video stream to the clipping tools.';
+        if (status) status.textContent = 'External website player: use the controls inside the video frame. Studio playback and timeline editing require a direct video file (MP4/WebM).';
+        const seek = document.getElementById('playerSeekSlider');
+        if (seek) { seek.disabled = true; seek.value = 0; seek.title = 'Timeline unavailable for an external website player'; }
+        const time = document.getElementById('timeReadout');
+        if (time) time.textContent = 'External player';
       } else if (proj.isRealVideo && proj.videoUrl) {
+        const seek = document.getElementById('playerSeekSlider');
+        if (seek) { seek.disabled = false; seek.title = ''; }
+
         videoEl.pause();
         videoEl.preload = 'metadata';
         videoEl.playsInline = true;
@@ -2080,6 +2087,10 @@
 
       const proj = getActiveProject();
       const videoEl = document.getElementById('realVideoElement');
+      if (proj?.externalEmbedUrl && !proj?.isRealVideo) {
+        showToast('یہ بیرونی ویب سائٹ کا پلیئر ہے۔ ویڈیو چلانے کے لیے ویڈیو فریم کے اندر والا Play بٹن دبائیں۔ اسٹوڈیو ٹائم لائن اس لنک کو کنٹرول نہیں کر سکتی۔', 7000);
+        return;
+      }
       state.isPlaying = !state.isPlaying;
 
       if (proj.isRealVideo) {
@@ -2159,6 +2170,7 @@
     function scrubPlayer(sliderVal) {
       const pct = Number(sliderVal) / 100;
       const proj = getActiveProject();
+      if (proj?.externalEmbedUrl && !proj?.isRealVideo) return;
       if (proj.isRealVideo) {
         const videoEl = document.getElementById('realVideoElement');
         if (videoEl.duration) videoEl.currentTime = pct * videoEl.duration;
