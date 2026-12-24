@@ -497,10 +497,10 @@
           </div>
 
           <!-- 9:16 Vertical Video Frame -->
-          <div class="relative w-auto max-w-full aspect-[9/16] rounded-2xl overflow-hidden bg-black border border-cyan-400/30 shadow-2xl flex items-center justify-center group shrink-0" id="previewFrame" style="height: min(46vh, 420px); max-height: 420px; aspect-ratio: 9 / 16;">
+          <div class="relative w-full max-w-full rounded-2xl overflow-hidden bg-black border border-cyan-400/30 shadow-2xl flex items-center justify-center group shrink-0" id="previewFrame" style="width:100%; height:min(34vh, 260px); max-height:260px; aspect-ratio:16 / 9;">
             
             <!-- Real HTML5 Video Element (Full Unmuted Audio) -->
-            <video id="realVideoElement" class="w-full h-full object-cover hidden" playsinline></video>
+            <video id="realVideoElement" class="w-full h-full object-contain bg-black hidden" playsinline></video>
 
             <!-- Built-In Studio Demo Canvas (For Sample Project 001) -->
             <canvas id="sampleStudioCanvas" class="w-full h-full block"></canvas>
@@ -574,8 +574,8 @@
             <span id="shortsBadgeCount" class="px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 text-[10px] font-bold">0 Clips</span>
             <span id="selectedShortTiming" class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[9px] font-bold">Select a Short</span>
           </div>
-          <div class="relative w-full aspect-[9/16] max-h-[230px] mx-auto rounded-xl overflow-hidden bg-black border border-emerald-400/30 flex items-center justify-center">
-            <video id="selectedClipVideoElement" class="w-full h-full object-contain" playsinline muted controls></video>
+          <div class="relative w-auto h-[230px] max-h-[230px] aspect-[9/16] max-w-[130px] mx-auto rounded-xl overflow-hidden bg-black border-2 border-emerald-400/50 flex items-center justify-center shadow-lg">
+            <video id="selectedClipVideoElement" class="w-full h-full object-contain bg-black" playsinline muted controls></video>
             <div id="selectedClipVideoPlaceholder" class="absolute inset-0 flex items-center justify-center bg-[#080d1a] text-center p-4 text-[11px] text-slate-400 pointer-events-none">
               Run Start Clipping, then select a Short below. Only that cut will play here.
             </div>
@@ -607,7 +607,7 @@
           </div>
 
           <!-- Interactive Track -->
-          <div id="timelineTrackBox" class="h-7 rounded-lg border border-dashed border-white/15 bg-[#080d1a] p-1 flex items-center justify-center gap-1">
+          <div id="timelineTrackBox" class="relative h-7 rounded-lg border border-dashed border-white/15 bg-[#080d1a] p-1 flex items-center justify-center gap-1 overflow-hidden">
             <button onclick="startViralClippingEngine()" class="text-[11px] text-slate-400 hover:text-emerald-300 font-medium cursor-pointer">
               + Click "Start clipping" to extract viral segments
             </button>
@@ -2480,6 +2480,11 @@
         btn.style.flex = '0 0 ' + (100 / Math.max(1, proj.clips.length) * (state.timelineZoom || 2) / 2) + '%';
         track.appendChild(btn);
       });
+      const playhead = document.createElement('div');
+      playhead.id = 'timelinePlayhead';
+      playhead.setAttribute('aria-hidden', 'true');
+      playhead.style.cssText = 'position:absolute;top:0;bottom:0;left:0%;width:3px;background:#22c55e;box-shadow:0 0 8px rgba(34,197,94,.95);z-index:20;pointer-events:none;border-radius:2px;';
+      track.appendChild(playhead);
       setTimelineZoom(state.timelineZoom || 2);
     }
 
@@ -2613,6 +2618,8 @@
 
         document.getElementById('playerSeekSlider').value = Math.min(100, (curSec / maxSec) * 100);
         document.getElementById('timeReadout').textContent = `${formatTime(curSec)} / ${formatTime(maxSec)}`;
+        const timelinePlayhead = document.getElementById('timelinePlayhead');
+        if (timelinePlayhead) timelinePlayhead.style.left = Math.max(0, Math.min(100, (curSec / Math.max(1, maxSec)) * 100)) + '%';
 
         renderLiveCaptions(curSec, clip, !proj.isRealVideo);
       }
