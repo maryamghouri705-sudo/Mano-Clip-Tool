@@ -2336,20 +2336,37 @@
       const placeholder = document.getElementById('selectedClipVideoPlaceholder');
       if (!preview || !proj || !proj.isRealVideo || !proj.videoUrl || !proj.clips?.length) {
         if (placeholder) placeholder.classList.remove('hidden');
+        if (preview) { preview.pause(); preview.removeAttribute('src'); preview.load(); }
         return;
       }
       const clip = proj.clips[idx] || proj.clips[0];
       if (placeholder) placeholder.classList.add('hidden');
       preview.pause();
       preview.muted = true;
+      const start = Math.max(0, Number(clip.startSec) || 0);
+      const durationText = String(clip.duration || '0:30');
+      const durationParts = durationText.split(':').map(Number);
+      const fallbackDuration = durationParts.length > 1
+        ? durationParts.reduce((total, part) => total * 60 + (Number.isFinite(part) ? part : 0), 0)
+        : (Number(durationText) || 30);
+      const end = Math.max(start + 0.5, Number(clip.endSec) || (start + Math.max(1, fallbackDuration || 30)));
+      preview.dataset.clipStart = String(start);
+      preview.dataset.clipEnd = String(end);
+      preview.ontimeupdate = () => {
+        const clipEnd = Number(preview.dataset.clipEnd);
+        if (Number.isFinite(clipEnd) && preview.currentTime >= clipEnd) {
+          preview.pause();
+          try { preview.currentTime = Math.max(Number(preview.dataset.clipStart) || 0, clipEnd - 0.04); } catch (_) {}
+        }
+      };
       if (preview.dataset.projectUrl !== proj.videoUrl) {
         preview.dataset.projectUrl = proj.videoUrl;
         preview.src = proj.videoUrl;
         preview.load();
       }
       const seekToClip = () => {
-        const target = Math.max(0, Number(clip.startSec) || 0);
-        try { preview.currentTime = Math.min(target, Math.max(0, (preview.duration || target) - 0.1)); } catch (_) {}
+        const target = Math.min(start, Math.max(0, (preview.duration || start) - 0.1));
+        try { preview.currentTime = target; } catch (_) {}
       };
       if (preview.readyState >= 1) seekToClip();
       else preview.addEventListener('loadedmetadata', seekToClip, { once: true });
