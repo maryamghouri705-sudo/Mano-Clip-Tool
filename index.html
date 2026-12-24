@@ -1718,7 +1718,7 @@
       if (!embed && !isDirect) { showToast('This link cannot be opened in the main player. Try YouTube, Vimeo, or a direct MP4/WebM/MOV link.', 9000); return; }
       audioEngine.unlock();
       const nextCode = String(state.projects.length + 1).padStart(3, '0');
-      const project = { id: 'proj-' + Date.now(), code: nextCode, title: nextCode, subtitle: 'Linked Video Project', duration: '00:00', aspect: '9:16', isRealVideo: isDirect, videoUrl: isDirect ? u.href : '', externalEmbedUrl: embed, sourceUrl: u.href, brollItems: [], brollEnabled: false, workflow: { video: isDirect, clips: false, edit: false, broll: false, render: false, stage: 0, progress: {} } };
+      const project = { id: 'proj-' + Date.now(), code: nextCode, title: nextCode, subtitle: 'Linked Video Project', duration: '00:00', aspect: '9:16', clips: [], isRealVideo: isDirect, videoUrl: isDirect ? u.href : '', externalEmbedUrl: embed, sourceUrl: u.href, brollItems: [], brollEnabled: false, workflow: { video: isDirect, clips: false, edit: false, broll: false, render: false, stage: 0, progress: {} } };
       state.projects.unshift(project);
       closeNewProjectModal();
       document.getElementById('pasteUrlInput').value = '';
