@@ -2413,7 +2413,10 @@
 
       if (placeholder) placeholder.classList.add('hidden');
       preview.pause();
-      preview.muted = true;
+      // Keep the selected Short preview in sync with the app's master audio settings.
+      // Muting this element unconditionally silences every generated Short preview.
+      preview.muted = !!audioEngine.isMuted;
+      preview.volume = Math.max(0, Math.min(1, Number(audioEngine.volume ?? 1)));
       preview.controls = false;
       preview.onplay = updateShortTimelinePlayButton;
       preview.onpause = updateShortTimelinePlayButton;
