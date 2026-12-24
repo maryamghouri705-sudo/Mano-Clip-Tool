@@ -1705,7 +1705,7 @@
         : 'This website does not expose a recognized embeddable player or direct video file. The link is detected, but playback cannot be guaranteed.');
     }
 
-    function createFromPasteUrl() {
+    async function createFromPasteUrl() {
       const raw = (document.getElementById('pasteUrlInput')?.value || '').trim();
       if (!raw) { showToast('Please paste a video URL first.'); return; }
       let u;
@@ -1716,9 +1716,23 @@
       if (host === 'youtu.be') { const id = u.pathname.split('/').filter(Boolean)[0]; if (id) embed = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id); }
       else if (['youtube.com','m.youtube.com','music.youtube.com'].includes(host)) { let id = u.searchParams.get('v'); const parts = u.pathname.split('/').filter(Boolean); if (!id && ['shorts','embed','live'].includes(parts[0])) id = parts[1]; if (id) embed = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id); }
       else if (host === 'vimeo.com' || host === 'player.vimeo.com') { const id = u.pathname.split('/').filter(Boolean).find(part => /^\d+$/.test(part)); if (id) embed = 'https://player.vimeo.com/video/' + id; }
-      const isDirect = ['.mp4','.webm','.ogv','.mov'].some(ext => u.pathname.toLowerCase().endsWith(ext));
-      // For other sites, try their URL in the studio iframe. Many sites block embedding;
-      // this does not extract a downloadable video stream.
+      let isDirect = ['.mp4','.webm','.ogv','.mov'].some(ext => u.pathname.toLowerCase().endsWith(ext));
+      // Some legitimate direct media URLs have no file extension. Detect those only
+      // when the host explicitly permits a CORS-readable HEAD response.
+      if (!isDirect && !embed) {
+        try {
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 7000);
+          const response = await fetch(u.href, { method: 'HEAD', mode: 'cors', signal: controller.signal });
+          clearTimeout(timeout);
+          const contentType = (response.headers.get('content-type') || '').toLowerCase();
+          isDirect = response.ok && contentType.startsWith('video/');
+        } catch (_) {
+          // Cross-origin HTML/player pages commonly deny HEAD/CORS; keep them as embeds.
+        }
+      }
+      // An iframe preview is not the underlying media file. Only direct media URLs
+      // are sent to the AI clipping pipeline; other sites need an authorized media URL.
       if (!embed && !isDirect) embed = u.href;
       audioEngine.unlock();
       const nextCode = String(state.projects.length + 1).padStart(3, '0');
@@ -1750,8 +1764,8 @@
         return;
       }
       showToast(isDirect
-        ? 'Direct video is now in the Studio player.'
-        : 'Studio کھل گیا۔ دوسرے websites کے links صرف تب چلیں گے جب وہ embedding کی اجازت دیں۔', 6500);
+        ? 'Direct video is now in the Studio player and can be sent to AI clipping.'
+        : 'یہ ویب سائٹ صرف پلیئر دکھا رہی ہے؛ AI کٹنگ کے لیے اس کا مجاز direct video URL درکار ہے۔', 7500);
     }
     // =========================================================================
     // 6. STUDIO EDITOR & AUDIO PLAYBACK CONTROLS
