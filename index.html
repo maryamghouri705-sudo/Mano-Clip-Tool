@@ -566,6 +566,11 @@
               <span id="zoomLevelLabel" class="text-[11px] font-mono text-emerald-300 w-10 text-right">1.00x</span>
             </div>
           </div>
+          <div id="originalTimelinePanel" class="w-full mt-1 rounded-lg bg-[#080d1a] border border-cyan-400/20 px-2 py-1.5 space-y-1">
+            <div class="flex items-center justify-between text-[9px] font-mono text-slate-400"><span>FULL VIDEO TIMELINE</span><span id="originalTimelineReadout">0:00 / 0:00</span></div>
+            <input id="originalTimelineSlider" type="range" min="0" max="100" value="0" oninput="seekOriginalTimeline(this.value)" class="w-full accent-cyan-400 h-1.5 cursor-pointer" aria-label="Seek full original video" />
+            <div class="flex justify-between text-[8px] font-mono text-slate-500"><span id="originalTimelineStart">0:00</span><span id="originalTimelineQuarter">0:00</span><span id="originalTimelineHalf">0:00</span><span id="originalTimelineThreeQuarter">0:00</span><span id="originalTimelineEnd">0:00</span></div>
+          </div>
         </div>
         <!-- GENERATED SHORT VIDEO FRAME -->
         <div class="sapphire-card rounded-xl p-2 flex flex-col gap-1.5 min-w-0 min-h-0 overflow-hidden">
@@ -579,6 +584,11 @@
             <div id="selectedClipVideoPlaceholder" class="absolute inset-0 flex items-center justify-center bg-[#080d1a] text-center p-4 text-[11px] text-slate-400 pointer-events-none">
               Run Start Clipping, then select a Short below. Only that cut will play here.
             </div>
+          </div>
+          <div class="w-full mt-1 rounded-lg bg-[#080d1a] border border-emerald-400/20 px-2 py-1.5 space-y-1">
+            <div class="flex items-center justify-between text-[9px] font-mono text-slate-400"><span>SHORT TIMELINE</span><span id="shortTimelineReadout">0:00 / 0:00</span></div>
+            <input id="shortTimelineSlider" type="range" min="0" max="100" value="0" oninput="seekShortTimeline(this.value)" class="w-full accent-emerald-400 h-1.5 cursor-pointer" aria-label="Seek selected short" />
+            <div class="flex justify-between text-[8px] font-mono text-slate-500"><span>0:00</span><span id="shortTimelineEnd">0:00</span></div>
           </div>
           <div id="viralShortsContainer" class="flex-1 min-h-[100px] max-h-[220px] overflow-y-auto space-y-2 pr-1">
             <!-- Generated clip selection cards appear here -->
@@ -2038,6 +2048,28 @@
       }
     }
 
+    function seekOriginalTimeline(value) {
+      const video = document.getElementById('realVideoElement');
+      if (video && Number.isFinite(video.duration) && video.duration > 0) video.currentTime = Number(value) / 100 * video.duration;
+    }
+
+    function seekShortTimeline(value) {
+      const video = document.getElementById('selectedClipVideoElement');
+      const proj = getActiveProject();
+      const clip = proj?.clips?.[state.selectedClipIdx];
+      if (!video || !clip) return;
+      const bounds = getSelectedClipBounds(clip);
+      video.currentTime = bounds.start + Number(value) / 100 * bounds.duration;
+    }
+
+    function updateTimelineRuler(duration) {
+      const ids = ['originalTimelineStart','originalTimelineQuarter','originalTimelineHalf','originalTimelineThreeQuarter','originalTimelineEnd'];
+      [0,0.25,0.5,0.75,1].forEach((fraction,i) => {
+        const el = document.getElementById(ids[i]);
+        if (el) el.textContent = formatTime(duration * fraction);
+      });
+    }
+
     function formatTime(sec) {
       const s = Math.max(0, Math.floor(sec));
       const m = Math.floor(s / 60);
@@ -2386,6 +2418,12 @@
         };
         timing.textContent = 'SHORT ' + (idx + 1) + ' · ' + fmt(bounds.duration) + ' · ' + fmt(bounds.start) + '–' + fmt(bounds.end);
       }
+      const shortEnd = document.getElementById('shortTimelineEnd');
+      const shortReadout = document.getElementById('shortTimelineReadout');
+      const shortSlider = document.getElementById('shortTimelineSlider');
+      if (shortEnd) shortEnd.textContent = formatTime(bounds.duration);
+      if (shortReadout) shortReadout.textContent = '0:00 / ' + formatTime(bounds.duration);
+      if (shortSlider) shortSlider.value = 0;
 
       if (preview.dataset.clipKey !== clipKey || preview.dataset.projectUrl !== proj.videoUrl) {
         preview.dataset.clipKey = clipKey;
@@ -2629,10 +2667,30 @@
             renderSampleCanvasFrame(curSec);
           }
 
+          const originalVideo = document.getElementById('realVideoElement');
+          const originalDuration = proj.isRealVideo && Number.isFinite(originalVideo?.duration) ? originalVideo.duration : maxSec;
+          const originalCurrent = proj.isRealVideo && Number.isFinite(originalVideo?.currentTime) ? originalVideo.currentTime : curSec;
+          const originalPct = originalDuration > 0 ? originalCurrent / originalDuration * 100 : 0;
           const slider = document.getElementById('playerSeekSlider');
           const readout = document.getElementById('timeReadout');
-          if (slider) slider.value = Math.min(100, timelinePct);
-          if (readout) readout.textContent = `${formatTime(curSec)} / ${formatTime(maxSec)}`;
+          const originalSlider = document.getElementById('originalTimelineSlider');
+          const originalReadout = document.getElementById('originalTimelineReadout');
+          if (slider) slider.value = Math.max(0, Math.min(100, originalPct));
+          if (readout) readout.textContent = `${formatTime(originalCurrent)} / ${formatTime(originalDuration)}`;
+          if (originalSlider) originalSlider.value = Math.max(0, Math.min(100, originalPct));
+          if (originalReadout) originalReadout.textContent = `${formatTime(originalCurrent)} / ${formatTime(originalDuration)}`;
+          if (proj.isRealVideo && originalDuration > 0) updateTimelineRuler(originalDuration);
+
+          const shortVideo = document.getElementById('selectedClipVideoElement');
+          if (proj.isRealVideo && clip && shortVideo) {
+            const bounds = getSelectedClipBounds(clip);
+            const shortCurrent = Math.max(0, Math.min(bounds.duration, (shortVideo.currentTime || bounds.start) - bounds.start));
+            const shortPct = bounds.duration > 0 ? shortCurrent / bounds.duration * 100 : 0;
+            const shortSlider = document.getElementById('shortTimelineSlider');
+            const shortReadout = document.getElementById('shortTimelineReadout');
+            if (shortSlider) shortSlider.value = shortPct;
+            if (shortReadout) shortReadout.textContent = `${formatTime(shortCurrent)} / ${formatTime(bounds.duration)}`;
+          }
           const timelinePlayhead = document.getElementById('timelinePlayhead');
           if (timelinePlayhead) timelinePlayhead.style.left = Math.max(0, Math.min(100, timelinePct)) + '%';
           if (clip) renderLiveCaptions(proj.isRealVideo
