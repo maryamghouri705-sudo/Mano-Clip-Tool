@@ -3327,7 +3327,9 @@
           }[quality] || { fps: 24, videoBitsPerSecond: 8000000 };
           const fps = exportProfile.fps;
           const manualFrameCapture = proj.isRealVideo &&
-            typeof HTMLCanvasElement.prototype.captureStream === 'function';
+            typeof HTMLCanvasElement.prototype.captureStream === 'function' &&
+            typeof MediaStreamTrack !== 'undefined' &&
+            typeof MediaStreamTrack.prototype.requestFrame === 'function';
           canvasStream = canvas.captureStream(manualFrameCapture ? 0 : fps);
           const tracks = [...canvasStream.getVideoTracks()];
           const videoTrack = tracks[0];
