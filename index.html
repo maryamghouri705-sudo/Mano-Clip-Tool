@@ -589,18 +589,18 @@
         </div>
 
         <!-- Bottom Timeline Panel (Matching Capture 2 Ruler & Track) -->
-        <div class="sapphire-card rounded-xl p-2 space-y-1 shrink-0">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-extrabold text-white">Timeline</span>
+        <div id="timelinePanel" class="sapphire-card rounded-lg px-2 py-1 space-y-0.5 shrink-0">
+          <div class="flex items-center justify-between leading-none">
+            <span class="text-[10px] font-extrabold text-white">Timeline</span>
             <div class="flex items-center gap-2 text-slate-400 text-xs">
               <span>🔍</span>
-              <input id="timelineZoomSlider" type="range" min="1" max="5" value="2" oninput="setTimelineZoom(this.value)" aria-label="Timeline zoom" title="Timeline zoom" class="w-20 accent-cyan-400 h-1 bg-white/10 rounded-lg cursor-pointer" />
+              <input id="timelineZoomSlider" type="range" min="1" max="5" value="2" oninput="setTimelineZoom(this.value)" aria-label="Timeline zoom" title="Timeline zoom" class="w-16 accent-cyan-400 h-1 bg-white/10 rounded-lg cursor-pointer" />
               <span class="text-[10px] text-cyan-300 font-semibold" id="timelineStatusLabel">Ready</span>
             </div>
           </div>
 
           <!-- Ruler Timestamps matching Capture 2 -->
-          <div class="flex justify-between text-[9px] font-mono text-slate-500 px-1">
+          <div class="flex justify-between text-[8px] leading-none font-mono text-slate-500 px-1">
             <span>00:00.0</span>
             <span>10:00.0</span>
             <span>20:00.0</span>
@@ -609,7 +609,7 @@
           </div>
 
           <!-- Interactive Track -->
-          <div id="timelineTrackBox" class="h-11 rounded-xl border border-dashed border-white/15 bg-[#080d1a] p-1.5 flex items-center justify-center gap-1.5">
+          <div id="timelineTrackBox" class="h-7 rounded-lg border border-dashed border-white/15 bg-[#080d1a] p-1 flex items-center justify-center gap-1">
             <button onclick="startViralClippingEngine()" class="text-[11px] text-slate-400 hover:text-emerald-300 font-medium cursor-pointer">
               + Click "Start clipping" to extract viral segments
             </button>
