@@ -421,28 +421,7 @@
                       </div>
           
                     </div>
-                    <div class="rounded-xl border border-violet-400/25 bg-[#080d1a] p-3 space-y-2">
-                      <h3 class="text-xs font-extrabold text-violet-200">COLOR & VIDEO FINISHING</h3>
-                      <p class="text-[10px] text-slate-400">Adjust the picture before exporting. Defaults keep the original look.</p>
-                      <div class="space-y-1">
-                        <div class="flex justify-between text-[10px] text-slate-300"><label for="brightnessEdit">Brightness</label><span id="brightnessEditValue">100%</span></div>
-                        <input id="brightnessEdit" type="range" min="70" max="130" value="100" step="1" oninput="document.getElementById('brightnessEditValue').textContent=this.value+'%'" class="w-full accent-violet-400"/>
-                      </div>
-                      <div class="space-y-1">
-                        <div class="flex justify-between text-[10px] text-slate-300"><label for="contrastEdit">Contrast</label><span id="contrastEditValue">100%</span></div>
-                        <input id="contrastEdit" type="range" min="70" max="140" value="100" step="1" oninput="document.getElementById('contrastEditValue').textContent=this.value+'%'" class="w-full accent-violet-400"/>
-                      </div>
-                      <div class="space-y-1">
-                        <div class="flex justify-between text-[10px] text-slate-300"><label for="saturationEdit">Color saturation</label><span id="saturationEditValue">100%</span></div>
-                        <input id="saturationEdit" type="range" min="0" max="150" value="100" step="1" oninput="document.getElementById('saturationEditValue').textContent=this.value+'%'" class="w-full accent-violet-400"/>
-                      </div>
-                      <div class="space-y-1">
-                        <div class="flex justify-between text-[10px] text-slate-300"><label for="warmthEdit">Warmth</label><span id="warmthEditValue">0%</span></div>
-                        <input id="warmthEdit" type="range" min="0" max="40" value="0" step="1" oninput="document.getElementById('warmthEditValue').textContent=this.value+'%'" class="w-full accent-violet-400"/>
-                      </div>
-                      <button type="button" onclick="resetColorFinishing()" class="w-full rounded-lg border border-white/15 py-1.5 text-[10px] font-bold text-slate-200 hover:bg-white/5">Reset color adjustments</button>
-                    </div>
-          
+
                     <div id="brollControlsCard" class="rounded-xl border border-cyan-400/30 bg-[#080d1a] p-3 space-y-2">
                       <div class="flex items-center justify-between gap-3">
                         <div>
@@ -652,9 +631,28 @@
         
 
         <div class="flex-1 min-h-0 space-y-3 overflow-y-auto pr-1">
-          <div class="rounded-xl border border-white/10 bg-[#080d1a] p-3 text-[11px] leading-relaxed text-slate-300">
-            Select a generated clip in the center preview panel. Editing, color finishing and B-Roll settings remain in the left panel.
+          <div class="rounded-xl border border-violet-400/25 bg-[#080d1a] p-3 space-y-2">
+            <h3 class="text-xs font-extrabold text-violet-200">COLOR & VIDEO FINISHING</h3>
+            <p class="text-[10px] text-slate-400">Adjust the picture before exporting. Defaults keep the original look.</p>
+            <div class="space-y-1">
+              <div class="flex justify-between text-[10px] text-slate-300"><label for="brightnessEdit">Brightness</label><span id="brightnessEditValue">100%</span></div>
+              <input id="brightnessEdit" type="range" min="70" max="130" value="100" step="1" oninput="document.getElementById('brightnessEditValue').textContent=this.value+'%'" class="w-full accent-violet-400"/>
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-[10px] text-slate-300"><label for="contrastEdit">Contrast</label><span id="contrastEditValue">100%</span></div>
+              <input id="contrastEdit" type="range" min="70" max="140" value="100" step="1" oninput="document.getElementById('contrastEditValue').textContent=this.value+'%'" class="w-full accent-violet-400"/>
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-[10px] text-slate-300"><label for="saturationEdit">Color saturation</label><span id="saturationEditValue">100%</span></div>
+              <input id="saturationEdit" type="range" min="0" max="150" value="100" step="1" oninput="document.getElementById('saturationEditValue').textContent=this.value+'%'" class="w-full accent-violet-400"/>
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-[10px] text-slate-300"><label for="warmthEdit">Warmth</label><span id="warmthEditValue">0%</span></div>
+              <input id="warmthEdit" type="range" min="0" max="40" value="0" step="1" oninput="document.getElementById('warmthEditValue').textContent=this.value+'%'" class="w-full accent-violet-400"/>
+            </div>
+            <button type="button" onclick="resetColorFinishing()" class="w-full rounded-lg border border-white/15 py-1.5 text-[10px] font-bold text-slate-200 hover:bg-white/5">Reset color adjustments</button>
           </div>
+          
         </div>
       </section>
 
