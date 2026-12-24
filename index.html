@@ -651,13 +651,13 @@
         <button onclick="closeNewProjectModal()" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer">✕</button>
       </div>
 
-      <div onclick="document.getElementById('videoUploadInput').click()" class="border-2 border-dashed border-cyan-500/40 hover:border-emerald-400 rounded-2xl p-6 text-center space-y-2 bg-[#080d1a] transition cursor-pointer">
-        <div class="w-12 h-12 rounded-2xl emerald-cyan-btn text-slate-950 mx-auto flex items-center justify-center text-xl font-black shadow-lg">
+      <button type="button" onclick="triggerOpenFolder(event)" class="w-full border-2 border-dashed border-cyan-500/40 hover:border-emerald-400 rounded-2xl p-6 text-center space-y-2 bg-[#080d1a] transition cursor-pointer">
+        <span class="block w-12 h-12 rounded-2xl emerald-cyan-btn text-slate-950 mx-auto flex items-center justify-center text-xl font-black shadow-lg">
           ↑
-        </div>
-        <div class="text-sm font-extrabold text-white">Choose Video File (MP4 / MOV)</div>
-        <p class="text-xs text-slate-400">Auto-extracts viral 9:16 shorts with synced captions & sound</p>
-      </div>
+        </span>
+        <span class="block text-sm font-extrabold text-white">Choose Video File (MP4 / MOV)</span>
+        <span class="block text-xs text-slate-400">Auto-extracts viral 9:16 shorts with synced captions & sound</span>
+      </button>
 
       <div class="space-y-2">
         <label class="text-xs font-bold text-slate-300">Or Paste Video URL</label>
@@ -904,15 +904,21 @@
     }
 
     function openNewProjectModal() {
-      audioEngine.unlock();
-      document.getElementById('newProjectModal').classList.remove('hidden');
+      const modal = document.getElementById('newProjectModal');
+      if (!modal) { showToast('New Project window could not be found. Please refresh the page.'); return; }
+      modal.classList.remove('hidden');
+      try { audioEngine.unlock(); } catch (err) { console.warn('Audio unlock skipped:', err); }
     }
     function closeNewProjectModal() {
-      document.getElementById('newProjectModal').classList.add('hidden');
+      document.getElementById('newProjectModal')?.classList.add('hidden');
     }
-    function triggerOpenFolder() {
-      audioEngine.unlock();
-      document.getElementById('videoUploadInput').click();
+    function triggerOpenFolder(event) {
+      if (event) { event.preventDefault(); event.stopPropagation(); }
+      const input = document.getElementById('videoUploadInput');
+      if (!input) { showToast('Video upload control is missing. Please refresh the page.'); return; }
+      try { audioEngine.unlock(); } catch (err) { console.warn('Audio unlock skipped:', err); }
+      input.value = '';
+      input.click();
     }
     function openSettingsModal() {
       document.getElementById('settingsModal').classList.remove('hidden');
