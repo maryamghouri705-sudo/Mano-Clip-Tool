@@ -491,7 +491,7 @@
             </div>
 
             <!-- Tap to Play/Pause & Unlock Audio Overlay -->
-            <button onclick="togglePlayerAudioAndPlayback()" class="absolute inset-0 w-full h-full flex items-center justify-center bg-black/15 opacity-0 group-hover:opacity-100 transition cursor-pointer z-20">
+            <button id="studioPlaybackOverlay" onclick="togglePlayerAudioAndPlayback()" class="absolute inset-0 w-full h-full flex items-center justify-center bg-black/15 opacity-0 group-hover:opacity-100 transition cursor-pointer z-20">
               <div class="w-12 h-12 rounded-full bg-black/70 border border-white/25 flex items-center justify-center text-white text-sm font-bold">
                 <span id="overlayPlaySymbol">▶</span>
               </div>
@@ -2015,7 +2015,14 @@
       const videoEl = document.getElementById('realVideoElement');
       const sampleCanvas = document.getElementById('sampleStudioCanvas');
       const externalFrame = document.getElementById('studioExternalVideoFrame');
+      const playbackOverlay = document.getElementById('studioPlaybackOverlay');
       if (externalFrame) { externalFrame.removeAttribute('src'); externalFrame.classList.add('hidden'); }
+      // External iframe players must receive pointer input directly. The Studio's
+      // transparent play overlay and demo canvas otherwise cover YouTube controls.
+      if (playbackOverlay) {
+        playbackOverlay.classList.toggle('hidden', !!proj.externalEmbedUrl);
+        playbackOverlay.style.pointerEvents = proj.externalEmbedUrl ? 'none' : '';
+      }
 
       if (proj.externalEmbedUrl) {
         videoEl.pause(); videoEl.removeAttribute('src'); videoEl.load(); videoEl.classList.add('hidden'); sampleCanvas.classList.add('hidden');
