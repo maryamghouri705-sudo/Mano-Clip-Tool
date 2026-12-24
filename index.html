@@ -686,8 +686,8 @@
       <div class="space-y-2">
         <label class="text-xs font-bold text-slate-300">Or Paste Video URL</label>
         <div class="flex gap-2">
-          <input id="pasteUrlInput" type="url" placeholder="Paste YouTube, Vimeo or direct MP4/WebM link" class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl sapphire-input text-xs text-white placeholder-slate-500" onkeydown="if(event.key==='Enter') previewVideoUrl()" />
-          <button type="button" onclick="previewVideoUrl()" class="px-4 py-2.5 rounded-xl emerald-cyan-btn text-slate-950 font-extrabold text-xs cursor-pointer">Preview</button>
+          <input id="pasteUrlInput" type="url" placeholder="Paste YouTube, Vimeo or direct MP4/WebM link" class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl sapphire-input text-xs text-white placeholder-slate-500" onkeydown="if(event.key==='Enter') createFromPasteUrl()" />
+          <button type="button" onclick="createFromPasteUrl()" class="px-4 py-2.5 rounded-xl emerald-cyan-btn text-slate-950 font-extrabold text-xs cursor-pointer">Open in Studio</button>
         </div>
         <div id="urlPreviewStatus" class="text-[11px] text-slate-400" role="status">Paste a link and press Preview. Supported embeds depend on the source website's permissions.</div>
         <div id="urlPreviewFrame" class="hidden overflow-hidden rounded-xl border border-white/10 bg-black aspect-video">
