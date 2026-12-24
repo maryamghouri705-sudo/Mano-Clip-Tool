@@ -684,9 +684,9 @@
       </button>
 
       <div class="space-y-2">
-        <label class="text-xs font-bold text-slate-300">Or Paste Video URL</label>
+        <label class="text-xs font-bold text-slate-300">Or Paste Video URL (Any Website)</label>
         <div class="flex gap-2">
-          <input id="pasteUrlInput" type="url" placeholder="Paste YouTube, Vimeo or direct MP4/WebM link" class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl sapphire-input text-xs text-white placeholder-slate-500" onkeydown="if(event.key==='Enter') createFromPasteUrl()" />
+          <input id="pasteUrlInput" type="url" placeholder="Paste a video link from any website" class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl sapphire-input text-xs text-white placeholder-slate-500" onkeydown="if(event.key==='Enter') createFromPasteUrl()" />
           <button type="button" onclick="createFromPasteUrl()" class="px-4 py-2.5 rounded-xl emerald-cyan-btn text-slate-950 font-extrabold text-xs cursor-pointer">Open in Studio</button>
         </div>
         <div id="urlPreviewStatus" class="text-[11px] text-slate-400" role="status">Paste a link and press Preview. Supported embeds depend on the source website's permissions.</div>
@@ -1715,7 +1715,9 @@
       else if (['youtube.com','m.youtube.com','music.youtube.com'].includes(host)) { let id = u.searchParams.get('v'); const parts = u.pathname.split('/').filter(Boolean); if (!id && ['shorts','embed','live'].includes(parts[0])) id = parts[1]; if (id) embed = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id); }
       else if (host === 'vimeo.com' || host === 'player.vimeo.com') { const id = u.pathname.split('/').filter(Boolean).find(part => /^\d+$/.test(part)); if (id) embed = 'https://player.vimeo.com/video/' + id; }
       const isDirect = ['.mp4','.webm','.ogv','.mov'].some(ext => u.pathname.toLowerCase().endsWith(ext));
-      if (!embed && !isDirect) { showToast('This link cannot be opened in the main player. Try YouTube, Vimeo, or a direct MP4/WebM/MOV link.', 9000); return; }
+      // For other sites, try their URL in the studio iframe. Many sites block embedding;
+      // this does not extract a downloadable video stream.
+      if (!embed && !isDirect) embed = u.href;
       audioEngine.unlock();
       const nextCode = String(state.projects.length + 1).padStart(3, '0');
       const project = { id: 'proj-' + Date.now(), code: nextCode, title: nextCode, subtitle: 'Linked Video Project', duration: '00:00', aspect: '9:16', clips: [], isRealVideo: isDirect, videoUrl: isDirect ? u.href : '', externalEmbedUrl: embed, sourceUrl: u.href, brollItems: [], brollEnabled: false, workflow: { video: isDirect, clips: false, edit: false, broll: false, render: false, stage: 0, progress: {} } };
@@ -1723,8 +1725,31 @@
       closeNewProjectModal();
       document.getElementById('pasteUrlInput').value = '';
       renderProjectsGrid();
-      openStudioForProject(project.id, false);
-      showToast(embed ? 'External video opened in the main player. Playback depends on the source site.' : 'Direct video opened in the main player. Check playback before editing.');
+
+      // Switch views immediately, before any secondary panel rendering can fail.
+      const dashboard = document.getElementById('dashboardView');
+      const studio = document.getElementById('studioView');
+      if (dashboard) dashboard.classList.add('hidden');
+      if (studio) studio.classList.remove('hidden');
+
+      try {
+        openStudioForProject(project.id, false);
+      } catch (err) {
+        console.error('Studio initialization error:', err);
+        // Keep the user in the Studio and make sure the linked player is attached.
+        const videoEl = document.getElementById('realVideoElement');
+        const canvas = document.getElementById('sampleStudioCanvas');
+        const external = document.getElementById('studioExternalVideoFrame');
+        if (videoEl) { videoEl.pause(); videoEl.removeAttribute('src'); videoEl.load(); videoEl.classList.add('hidden'); }
+        if (canvas) canvas.classList.add('hidden');
+        if (external && embed) { external.src = embed; external.classList.remove('hidden'); }
+        state.activeProjectId = project.id;
+        showToast('Studio کھل گیا، لیکن کچھ کنٹرولز لوڈ نہیں ہوئے۔ صفحہ ریفریش کرکے دوبارہ کوشش کریں۔', 7000);
+        return;
+      }
+      showToast(isDirect
+        ? 'Direct video is now in the Studio player.'
+        : 'Studio کھل گیا۔ دوسرے websites کے links صرف تب چلیں گے جب وہ embedding کی اجازت دیں۔', 6500);
     }
     // =========================================================================
     // 6. STUDIO EDITOR & AUDIO PLAYBACK CONTROLS
