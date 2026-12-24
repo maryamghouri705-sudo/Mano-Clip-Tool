@@ -1805,12 +1805,12 @@
         w.broll ? 'B-Roll ready ✓ The workflow has moved to Rendering automatically.' : 'Step 4: Turn B-Roll ON and wait for READY ✓. It will move to Rendering automatically, or turn it OFF to skip.',
         w.render ? 'Rendering complete ✓ Your Shorts have been exported.' : 'Step 5: Press Start Rendering to export your Shorts.'
       ];
+      const activeProject = getActiveProject();
       const externalOnly = !!activeProject?.externalEmbedUrl && !activeProject?.isRealVideo;
       help.textContent = externalOnly
         ? 'YouTube link is playing as an external preview only. Cutting, AI clips, timeline, face tracking and rendering cannot access this iframe. Click Change and upload the authorized MP4/MOV video file to enable these tools.'
         : (messages[w.stage] || messages[0]);
       next.textContent = externalOnly ? 'Upload video to enable cutting' : (w.stage === 4 ? (w.render ? '✓ Rendered' : 'Start Rendering ›') : 'Next: '+['Select Video','Viral Clips','Editing','B-Roll','Rendering'][w.stage+1]+' ›');
-      const activeProject = getActiveProject();
       const waitingForBroll = w.stage===3 && !!activeProject?.brollEnabled &&
         (!!activeProject?.brollProcessing || ((!activeProject?.brollError && !activeProject?.brollNoTopics) && (!w.broll || !(activeProject?.brollItems || []).length)));
       next.disabled = externalOnly || (w.stage===0 && !w.video) || (w.stage===1 && !w.clips) ||
