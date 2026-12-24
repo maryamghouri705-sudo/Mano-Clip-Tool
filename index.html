@@ -1663,7 +1663,7 @@
       iframe.classList.add('hidden');
       frame.classList.remove('hidden');
 
-      const host = u.hostname.toLowerCase().replace(/^www\\./, '');
+      const host = u.hostname.toLowerCase().startsWith('www.') ? u.hostname.toLowerCase().slice(4) : u.hostname.toLowerCase();
       let embed = '';
       if (host === 'youtu.be') {
         const id = u.pathname.split('/').filter(Boolean)[0];
@@ -1674,8 +1674,8 @@
         if (!id && ['shorts','embed','live'].includes(parts[0])) id = parts[1];
         if (id) embed = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id);
       } else if (host === 'vimeo.com' || host === 'player.vimeo.com') {
-        const match = u.pathname.match(/(?:video\\/)?(\\d+)/);
-        if (match) embed = 'https://player.vimeo.com/video/' + match[1];
+        const vimeoId = u.pathname.split('/').filter(Boolean).find(part => /^\\d+$/.test(part));
+        if (vimeoId) embed = 'https://player.vimeo.com/video/' + vimeoId;
       }
 
       if (embed) {
@@ -1685,7 +1685,7 @@
         return;
       }
 
-      if (/\\.(mp4|webm|ogv|mov)(?:$|\\?)/i.test(u.pathname + u.search)) {
+      if (['.mp4','.webm','.ogv','.mov'].some(ext => u.pathname.toLowerCase().endsWith(ext))) {
         video.src = u.href;
         video.classList.remove('hidden');
         video.load();
