@@ -1805,12 +1805,15 @@
         w.broll ? 'B-Roll ready ✓ The workflow has moved to Rendering automatically.' : 'Step 4: Turn B-Roll ON and wait for READY ✓. It will move to Rendering automatically, or turn it OFF to skip.',
         w.render ? 'Rendering complete ✓ Your Shorts have been exported.' : 'Step 5: Press Start Rendering to export your Shorts.'
       ];
-      help.textContent = messages[w.stage] || messages[0];
-      next.textContent = w.stage === 4 ? (w.render ? '✓ Rendered' : 'Start Rendering ›') : 'Next: '+['Select Video','Viral Clips','Editing','B-Roll','Rendering'][w.stage+1]+' ›';
+      const externalOnly = !!activeProject?.externalEmbedUrl && !activeProject?.isRealVideo;
+      help.textContent = externalOnly
+        ? 'YouTube link is playing as an external preview only. Cutting, AI clips, timeline, face tracking and rendering cannot access this iframe. Click Change and upload the authorized MP4/MOV video file to enable these tools.'
+        : (messages[w.stage] || messages[0]);
+      next.textContent = externalOnly ? 'Upload video to enable cutting' : (w.stage === 4 ? (w.render ? '✓ Rendered' : 'Start Rendering ›') : 'Next: '+['Select Video','Viral Clips','Editing','B-Roll','Rendering'][w.stage+1]+' ›');
       const activeProject = getActiveProject();
       const waitingForBroll = w.stage===3 && !!activeProject?.brollEnabled &&
         (!!activeProject?.brollProcessing || ((!activeProject?.brollError && !activeProject?.brollNoTopics) && (!w.broll || !(activeProject?.brollItems || []).length)));
-      next.disabled = (w.stage===0 && !w.video) || (w.stage===1 && !w.clips) ||
+      next.disabled = externalOnly || (w.stage===0 && !w.video) || (w.stage===1 && !w.clips) ||
         waitingForBroll || (w.stage===4 && !!w.render) || (w.stage===4 && !!w.rendering);
       next.classList.toggle('opacity-40',next.disabled); next.classList.toggle('cursor-not-allowed',next.disabled);
     }
@@ -2025,6 +2028,12 @@
       }
 
       if (proj.externalEmbedUrl) {
+        const audioPill = document.getElementById('audioStatusPill');
+        if (audioPill) {
+          audioPill.textContent = 'YouTube audio · external player';
+          audioPill.className = 'px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[10px] font-bold text-amber-300';
+          audioPill.title = 'Volume is controlled inside the YouTube player, not by Studio.';
+        }
         videoEl.pause(); videoEl.removeAttribute('src'); videoEl.load(); videoEl.classList.add('hidden'); sampleCanvas.classList.add('hidden');
         if (externalFrame) { externalFrame.src = proj.externalEmbedUrl; externalFrame.classList.remove('hidden'); }
         state.isPlaying = false; updatePlaybackIcons();
@@ -2035,6 +2044,8 @@
         const time = document.getElementById('timeReadout');
         if (time) time.textContent = 'External player';
       } else if (proj.isRealVideo && proj.videoUrl) {
+        const audioPill = document.getElementById('audioStatusPill');
+        if (audioPill) { audioPill.textContent = '🔊 Sound ON (' + Math.round(audioEngine.volume * 100) + '%)'; audioPill.className = 'px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-bold text-emerald-300'; audioPill.title = 'Studio volume controls the uploaded video.'; }
         const seek = document.getElementById('playerSeekSlider');
         if (seek) { seek.disabled = false; seek.title = ''; }
 
