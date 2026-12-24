@@ -1174,6 +1174,8 @@
       video.playsInline = true;
       video.muted = true;
       video.volume = 1;
+      // Speech capture requires the media host to allow anonymous CORS access.
+      video.crossOrigin = 'anonymous';
       video.src = proj.videoUrl;
       let audioContext = proj.brollAudioContext || null;
       let mediaSource = null;
@@ -2249,6 +2251,8 @@
       probe.playsInline = true;
       probe.muted = false;
       probe.volume = 1;
+      // Ask the source host for CORS access so Web Audio can inspect its soundtrack.
+      probe.crossOrigin = 'anonymous';
       probe.src = project.videoUrl;
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) throw new Error('Web Audio is unavailable in this browser');
@@ -2360,7 +2364,7 @@
       const head=document.getElementById('loaderHeadline');
       const sub=document.getElementById('loaderSubtext');
       const preview = document.getElementById('realVideoElement');
-      if (!proj.isRealVideo || !proj.sourceFile) {
+      if (!proj.isRealVideo || !proj.videoUrl) {
         showToast('Please upload a video file first to use the Viral Clips finder.');
         return;
       }
