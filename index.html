@@ -3209,6 +3209,7 @@
         let exportMediaSource = null;
         let exportAudioDestination = null;
         let rafId = 0;
+        let videoFrameCallbackId = 0;
         let settled = false;
         let recorder = null;
         let dlDuration = estimatedDuration;
@@ -3217,6 +3218,9 @@
           if (settled) return;
           settled = true;
           cancelAnimationFrame(rafId);
+          if (videoFrameCallbackId && typeof sourceVideo.cancelVideoFrameCallback === 'function') {
+            try { sourceVideo.cancelVideoFrameCallback(videoFrameCallbackId); } catch (_) {}
+          }
           try { if (recorder && recorder.state !== 'inactive') recorder.stop(); } catch (_) {}
           if (canvasStream) canvasStream.getTracks().forEach(t => t.stop());
           if (sourceStream) sourceStream.getTracks().forEach(t => t.stop());
@@ -3312,10 +3316,22 @@
           canvas.height = height;
           const ctx = canvas.getContext('2d', { alpha: false });
           if (!ctx) throw new Error('Could not create video canvas');
-          // Lower frame pressure for older PCs so later clips do not freeze while audio continues.
-          const fps = 15;
-          canvasStream = canvas.captureStream(fps);
+          // Quality-aware export profile: preserve resolution/bitrate while limiting
+          // frame workload on older PCs. Capture only newly decoded frames when supported,
+          // rather than repeatedly recording a stale canvas frame.
+          const exportProfile = {
+            '720p': { fps: 30, videoBitsPerSecond: 4000000 },
+            '1080p': { fps: 24, videoBitsPerSecond: 8000000 },
+            '2K': { fps: 18, videoBitsPerSecond: 14000000 },
+            '4K': { fps: 12, videoBitsPerSecond: 24000000 }
+          }[quality] || { fps: 24, videoBitsPerSecond: 8000000 };
+          const fps = exportProfile.fps;
+          const manualFrameCapture = proj.isRealVideo &&
+            typeof HTMLCanvasElement.prototype.captureStream === 'function';
+          canvasStream = canvas.captureStream(manualFrameCapture ? 0 : fps);
           const tracks = [...canvasStream.getVideoTracks()];
+          const videoTrack = tracks[0];
+          const canRequestFrame = !!(manualFrameCapture && videoTrack && typeof videoTrack.requestFrame === 'function');
 
           if (proj.isRealVideo) {
             const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -3339,8 +3355,8 @@
           ].find(type => MediaRecorder.isTypeSupported(type)) || '';
           recorder = new MediaRecorder(outputStream, mimeType ? {
             mimeType,
-            videoBitsPerSecond: quality === '4K' ? 10000000 : quality === '2K' ? 7000000 : quality === '720p' ? 2000000 : 4000000,
-            audioBitsPerSecond: 128000
+            videoBitsPerSecond: exportProfile.videoBitsPerSecond,
+            audioBitsPerSecond: 192000
           } : undefined);
 
           recorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
@@ -3413,11 +3429,8 @@
           const tick = now => {
             if (settled) return;
             if (!startedAt) startedAt = now;
-            if (now - lastFocusScanAt >= 1200 && !focusScanBusy) {
-              lastFocusScanAt = now;
-              focusScanBusy = true;
-              scanSubjectFocus(sourceVideo, now).finally(() => { focusScanBusy = false; });
-            }
+            // Do not run live subject-detection scans during export: they compete
+            // with high-resolution canvas rendering and can stall decoded frames.
             if (now - lastDrawAt >= frameInterval) {
               const elapsedForBroll = Math.max(0, sourceVideo.currentTime - sourceStartTime);
               // Pick the visual whose speech window matches the current clip time.
@@ -3431,6 +3444,7 @@
               ) || null;
               drawCover(sourceVideo);
               if (activeBrollImage) drawBrollImageOverlay(ctx, activeBrollImage, width, height);
+              if (canRequestFrame) videoTrack.requestFrame();
               lastDrawAt = now;
               const elapsed = proj.isRealVideo
                 ? Math.max(0, sourceVideo.currentTime - sourceStartTime)
@@ -3447,14 +3461,22 @@
               if (recorder && recorder.state !== 'inactive') recorder.stop();
               return;
             }
-            rafId = requestAnimationFrame(tick);
+            if (proj.isRealVideo && typeof sourceVideo.requestVideoFrameCallback === 'function') {
+              videoFrameCallbackId = sourceVideo.requestVideoFrameCallback(tick);
+            } else {
+              rafId = requestAnimationFrame(tick);
+            }
           };
 
           recorder.start(500);
           if (proj.isRealVideo) await sourceVideo.play();
           for (const v of brollVideos) { try { await v.play(); } catch (_) {} }
           showToast(proj.brollEnabled ? `Recording Short #${idx + 1} with optional B-Roll effect...` : `Recording Short #${idx + 1} with original audio...`);
-          rafId = requestAnimationFrame(tick);
+          if (proj.isRealVideo && typeof sourceVideo.requestVideoFrameCallback === 'function') {
+            videoFrameCallbackId = sourceVideo.requestVideoFrameCallback(tick);
+          } else {
+            rafId = requestAnimationFrame(tick);
+          }
         } catch (err) {
           console.error('Short export error:', err);
           finish(false, `Short #${idx + 1} failed: ${err.message || 'audio/video export error'}`);
