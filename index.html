@@ -2555,9 +2555,7 @@
         const selected = idx === state.selectedClipIdx;
         const dl = shortDownloadState[idx] || { status: 'idle', percent: 0, elapsed: 0, duration: state.clipLengthSec };
         const card = document.createElement('div');
-        card.className = selected
-          ? 'p-2 rounded-lg bg-[#13203b] border border-emerald-400/70 space-y-1.5 transition'
-          : 'p-2 rounded-lg bg-[#080d1a] border border-white/10 hover:border-cyan-400/40 space-y-1.5 transition';
+        card.className = 'hidden';
 
         const statusText = dl.status === 'done' ? '✓ Downloaded'
           : dl.status === 'working' ? (dl.phase || 'Preparing video…')
