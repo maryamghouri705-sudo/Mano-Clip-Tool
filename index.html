@@ -575,7 +575,7 @@
             <span id="selectedShortTiming" class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[9px] font-bold">Select a Short</span>
           </div>
           <div class="relative w-auto h-[230px] max-h-[230px] aspect-[9/16] max-w-[130px] mx-auto rounded-xl overflow-hidden bg-black border-2 border-emerald-400/50 flex items-center justify-center shadow-lg">
-            <video id="selectedClipVideoElement" class="w-full h-full object-cover bg-black" playsinline muted controls></video>
+            <video id="selectedClipVideoElement" class="w-full h-full object-cover bg-black" style="display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;object-position:center;" playsinline muted controls></video>
             <div id="selectedClipVideoPlaceholder" class="absolute inset-0 flex items-center justify-center bg-[#080d1a] text-center p-4 text-[11px] text-slate-400 pointer-events-none">
               Run Start Clipping, then select a Short below. Only that cut will play here.
             </div>
@@ -2592,38 +2592,52 @@
     // 8. LIVE ANIMATION, CAPTIONS & VOICE SYNC LOOP
     // =========================================================================
     let prevTs = performance.now();
+    // =========================================================================
+    // 8. LIVE ANIMATION, CAPTIONS & VOICE SYNC LOOP
+    // =========================================================================
+    let prevTs = performance.now();
     function mainStudioLoop(ts) {
       const dt = (ts - prevTs) / 1000;
       prevTs = ts;
 
-      const isStudioOpen = !document.getElementById('studioView').classList.contains('hidden');
+      const studio = document.getElementById('studioView');
+      const isStudioOpen = studio && !studio.classList.contains('hidden');
       if (isStudioOpen) {
         const proj = getActiveProject();
-        const clip = proj.clips[state.selectedClipIdx] || proj.clips[0];
-        let curSec = 0;
-        let maxSec = state.clipLengthSec;
+        if (proj) {
+          const clip = proj.clips?.[state.selectedClipIdx] || proj.clips?.[0];
+          let curSec = 0;
+          let maxSec = Math.max(1, Number(state.clipLengthSec) || 30);
+          let timelinePct = 0;
 
-        if (proj.isRealVideo) {
-          const videoEl = document.getElementById('realVideoElement');
-          curSec = videoEl.currentTime || 0;
-          maxSec = videoEl.duration || state.clipLengthSec;
-        } else {
-          if (state.isPlaying) {
-            state.sampleClock = (state.sampleClock + dt) % state.clipLengthSec;
+          if (proj.isRealVideo && clip) {
+            // The green playhead follows the Selected Short Preview, not the
+            // full-length original player. Its position is relative to this cut.
+            const shortVideo = document.getElementById('selectedClipVideoElement');
+            const bounds = getSelectedClipBounds(clip);
+            const current = shortVideo && Number.isFinite(shortVideo.currentTime)
+              ? shortVideo.currentTime : bounds.start;
+            curSec = Math.max(0, Math.min(bounds.duration, current - bounds.start));
+            maxSec = bounds.duration;
+            timelinePct = (curSec / Math.max(1, maxSec)) * 100;
+          } else {
+            if (state.isPlaying) state.sampleClock = (state.sampleClock + dt) % maxSec;
+            curSec = state.sampleClock;
+            timelinePct = (curSec / maxSec) * 100;
+            renderSampleCanvasFrame(curSec);
           }
-          curSec = state.sampleClock;
-          maxSec = state.clipLengthSec;
-          renderSampleCanvasFrame(curSec);
+
+          const slider = document.getElementById('playerSeekSlider');
+          const readout = document.getElementById('timeReadout');
+          if (slider) slider.value = Math.min(100, timelinePct);
+          if (readout) readout.textContent = `${formatTime(curSec)} / ${formatTime(maxSec)}`;
+          const timelinePlayhead = document.getElementById('timelinePlayhead');
+          if (timelinePlayhead) timelinePlayhead.style.left = Math.max(0, Math.min(100, timelinePct)) + '%';
+          if (clip) renderLiveCaptions(proj.isRealVideo
+            ? (document.getElementById('selectedClipVideoElement')?.currentTime || 0)
+            : curSec, clip, !proj.isRealVideo);
         }
-
-        document.getElementById('playerSeekSlider').value = Math.min(100, (curSec / maxSec) * 100);
-        document.getElementById('timeReadout').textContent = `${formatTime(curSec)} / ${formatTime(maxSec)}`;
-        const timelinePlayhead = document.getElementById('timelinePlayhead');
-        if (timelinePlayhead) timelinePlayhead.style.left = Math.max(0, Math.min(100, (curSec / Math.max(1, maxSec)) * 100)) + '%';
-
-        renderLiveCaptions(curSec, clip, !proj.isRealVideo);
       }
-
       requestAnimationFrame(mainStudioLoop);
     }
 
