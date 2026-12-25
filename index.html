@@ -2196,7 +2196,15 @@
       }
     }
 
+    function updatePlayerSeekVisual(value) {
+      const slider = document.getElementById('playerSeekSlider');
+      if (!slider) return;
+      const pct = Math.max(0, Math.min(100, Number(value) || 0));
+      slider.style.background = `linear-gradient(to right, #34d399 0%, #34d399 ${pct}%, rgba(255,255,255,0.12) ${pct}%, rgba(255,255,255,0.12) 100%)`;
+    }
+
     function scrubPlayer(sliderVal) {
+      updatePlayerSeekVisual(sliderVal);
       const pct = Number(sliderVal) / 100;
       const proj = getActiveProject();
       if (proj?.externalEmbedUrl && !proj?.isRealVideo) return;
@@ -2907,7 +2915,10 @@
           const readout = document.getElementById('timeReadout');
           const originalSlider = document.getElementById('originalTimelineSlider');
           const originalReadout = document.getElementById('originalTimelineReadout');
-          if (slider) slider.value = Math.max(0, Math.min(100, originalPct));
+          if (slider) {
+            slider.value = Math.max(0, Math.min(100, originalPct));
+            updatePlayerSeekVisual(originalPct);
+          }
           if (readout) readout.textContent = `${formatTime(originalCurrent)} / ${formatTime(originalDuration)}`;
           if (originalSlider) originalSlider.value = Math.max(0, Math.min(100, originalPct));
           if (originalReadout) originalReadout.textContent = `${formatTime(originalCurrent)} / ${formatTime(originalDuration)}`;
