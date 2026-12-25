@@ -1210,14 +1210,14 @@
         // creation wait for a separate probe that could stall on large files.
         const player = document.getElementById('realVideoElement');
         if (player) {
-          player.onerror = () => {
+          player.addEventListener('error', () => {
             const mediaError = player.error;
             const reason = mediaError?.code === 4
               ? 'This video codec is not supported by this browser. Please use MP4 (H.264).'
               : 'The video was selected, but Chrome could not read it. Please try another MP4/MOV file.';
             showToast(reason, 10000);
-          };
-          player.onloadedmetadata = () => {
+          }, { once: true });
+          player.addEventListener('loadedmetadata', () => {
             const active = state.projects.find(project => project.id === newProj.id);
             if (active && Number.isFinite(player.duration) && player.duration > 0) {
               active.duration = formatTime(Math.floor(player.duration));
@@ -1226,7 +1226,7 @@
               try { updateWorkflowProgress(); } catch (uiError) { console.warn('Upload progress display skipped:', uiError); }
               showToast('Video is ready in Studio.');
             }
-          };
+          }, { once: true });
         }
       } catch (err) {
         if (projectAdded && newProjectId) {
