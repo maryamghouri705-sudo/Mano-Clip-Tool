@@ -218,7 +218,7 @@
         </div>
 
         <!-- Prominent Full-Width White "+ New Project" Button -->
-        <button onclick="openNewProjectModal()" class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-950 font-extrabold text-sm transition flex items-center justify-center gap-2 shadow-md cursor-pointer">
+        <button onclick="document.getElementById('newProjectModal')?.classList.remove('hidden')" class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-950 font-extrabold text-sm transition flex items-center justify-center gap-2 shadow-md cursor-pointer">
           <span class="text-lg leading-none font-bold">+</span>
           <span>New Project</span>
         </button>
@@ -305,7 +305,7 @@
             <input id="dashboardSearchInput" type="text" oninput="renderProjectsGrid()" placeholder="Search projects..." class="w-full pl-9 pr-4 py-2 rounded-full sapphire-input text-xs text-white placeholder-slate-500" />
           </div>
 
-          <button onclick="openNewProjectModal()" class="px-4 py-2 rounded-full bg-white hover:bg-slate-100 text-slate-950 font-extrabold text-xs transition flex items-center gap-1.5 shrink-0 cursor-pointer shadow">
+          <button onclick="document.getElementById('newProjectModal')?.classList.remove('hidden')" class="px-4 py-2 rounded-full bg-white hover:bg-slate-100 text-slate-950 font-extrabold text-xs transition flex items-center gap-1.5 shrink-0 cursor-pointer shadow">
             <span>+</span>
             <span>New Project</span>
           </button>
