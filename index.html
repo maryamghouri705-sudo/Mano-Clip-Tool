@@ -1969,6 +1969,19 @@
       }
     }
 
+    function loadFullVideoEditingSettings(project) {
+      const settings=project?.fullVideoEditSettings || {};
+      const values={fullBrightness:settings.brightness??100,fullContrast:settings.contrast??100,fullSaturation:settings.saturation??100,fullWarmth:settings.warmth??0,fullOverlayText:settings.overlayText??'',fullOverlayLanguage:settings.overlayLanguage??'en',fullOverlayPosition:settings.overlayPosition??'bottom'};
+      Object.entries(values).forEach(([id,value])=>{const el=document.getElementById(id);if(el)el.value=value;});
+      const effect= settings.effect || 'none';
+      document.querySelectorAll('[data-full-effect]').forEach(button=>{
+        const active=button.dataset.fullEffect===effect;
+        button.classList.toggle('border-cyan-400/60',active);
+        button.classList.toggle('bg-cyan-500/15',active);
+        button.classList.toggle('border-white/10',!active);
+      });
+    }
+
     function resetFullVideoEditing() {
       const defaults={fullBrightness:100,fullContrast:100,fullSaturation:100,fullWarmth:0};
       Object.entries(defaults).forEach(([id,value])=>{const el=document.getElementById(id);if(el)el.value=value;});
@@ -2211,6 +2224,7 @@
       state.selectedClipIdx = 0;
 
       const proj = getActiveProject();
+      loadFullVideoEditingSettings(proj);
       document.getElementById('dashboardView').classList.add('hidden');
       document.getElementById('studioView').classList.remove('hidden');
 
