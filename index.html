@@ -522,6 +522,7 @@
             
             <!-- Real HTML5 Video Element (Full Unmuted Audio) -->
             <video id="realVideoElement" class="w-full h-full object-contain bg-black hidden" playsinline></video>
+            <div id="fullVideoTextPreview" class="hidden absolute left-[5%] w-[90%] z-20 rounded-md bg-black/65 px-2 py-1 text-center text-white text-[12px] font-bold pointer-events-none" style="top:82%;"></div>
             <iframe id="studioExternalVideoFrame" class="hidden absolute inset-0 w-full h-full bg-black" title="External video player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
 
             <!-- Built-In Studio Demo Canvas (For Sample Project 001) -->
@@ -660,6 +661,35 @@
 
       <!-- RIGHT COLUMN: Clip & Framing + Extracted Viral Shorts List -->
       <section class="lg:col-span-2 sapphire-card rounded-lg p-1.5 flex flex-col gap-1 h-auto lg:h-full max-h-none lg:max-h-full min-h-0 overflow-visible lg:overflow-hidden">
+        <!-- Independent full-video editing controls. These never write to Short settings. -->
+        <div class="shrink-0 max-h-[48%] overflow-y-auto">
+          <div class="rounded-xl border border-cyan-400/25 bg-[#080d1a] p-3 space-y-2">
+            <h3 class="text-xs font-extrabold text-cyan-200">FULL VIDEO · SEPARATE EDITING</h3>
+            <p class="text-[10px] text-slate-400">These settings affect only the full-video player. Short settings stay separate.</p>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="text-[10px] text-slate-300">Brightness <span id="fullBrightnessValue">100%</span><input id="fullBrightness" type="range" min="70" max="130" value="100" oninput="updateFullVideoEditing()" class="w-full accent-cyan-400"/></label>
+              <label class="text-[10px] text-slate-300">Contrast <span id="fullContrastValue">100%</span><input id="fullContrast" type="range" min="70" max="140" value="100" oninput="updateFullVideoEditing()" class="w-full accent-cyan-400"/></label>
+              <label class="text-[10px] text-slate-300">Saturation <span id="fullSaturationValue">100%</span><input id="fullSaturation" type="range" min="0" max="150" value="100" oninput="updateFullVideoEditing()" class="w-full accent-cyan-400"/></label>
+              <label class="text-[10px] text-slate-300">Warmth <span id="fullWarmthValue">0%</span><input id="fullWarmth" type="range" min="0" max="40" value="0" oninput="updateFullVideoEditing()" class="w-full accent-cyan-400"/></label>
+            </div>
+            <div class="text-[10px] font-bold text-cyan-200">FULL VIDEO EFFECTS</div>
+            <div class="grid grid-cols-3 gap-1 text-center">
+              <button type="button" data-full-effect="none" onclick="selectFullVideoEffect('none')" class="rounded-lg border border-cyan-400/60 bg-cyan-500/15 p-1.5 text-[10px]">🎬 Original</button>
+              <button type="button" data-full-effect="cinematic" onclick="selectFullVideoEffect('cinematic')" class="rounded-lg border border-white/10 p-1.5 text-[10px]">🎞️ Cinematic</button>
+              <button type="button" data-full-effect="bw" onclick="selectFullVideoEffect('bw')" class="rounded-lg border border-white/10 p-1.5 text-[10px]">⚫ B&W</button>
+              <button type="button" data-full-effect="vintage" onclick="selectFullVideoEffect('vintage')" class="rounded-lg border border-white/10 p-1.5 text-[10px]">📽️ Vintage</button>
+              <button type="button" data-full-effect="vivid" onclick="selectFullVideoEffect('vivid')" class="rounded-lg border border-white/10 p-1.5 text-[10px]">🌈 Vivid</button>
+              <button type="button" data-full-effect="soft" onclick="selectFullVideoEffect('soft')" class="rounded-lg border border-white/10 p-1.5 text-[10px]">☁️ Soft</button>
+            </div>
+            <div class="border-t border-white/10 pt-2 space-y-1">
+              <div class="text-[10px] font-bold text-cyan-200">FULL VIDEO TEXT</div>
+              <select id="fullOverlayLanguage" onchange="updateFullVideoEditing()" class="w-full rounded-lg bg-slate-900 border border-white/15 p-2 text-[10px] text-white"><option value="en">English</option><option value="ur">اردو (Urdu)</option></select>
+              <textarea id="fullOverlayText" rows="2" maxlength="180" oninput="updateFullVideoEditing()" placeholder="Full video پر اپنا ٹیکسٹ لکھیں…" class="w-full rounded-lg bg-slate-900 border border-white/15 p-2 text-[11px] text-white"></textarea>
+              <select id="fullOverlayPosition" onchange="updateFullVideoEditing()" class="w-full rounded-lg bg-slate-900 border border-white/15 p-2 text-[10px] text-white"><option value="top">Top</option><option value="middle">Middle</option><option value="bottom" selected>Bottom</option></select>
+            </div>
+            <button type="button" onclick="resetFullVideoEditing()" class="w-full rounded-lg border border-cyan-400/30 py-1.5 text-[10px] font-bold text-cyan-100">Reset full-video settings</button>
+          </div>
+        </div>
         <!-- Color finishing controls placed at the top of the RIGHT sidebar. -->
         <div class="shrink-0 max-h-[48%] overflow-y-auto">
           <div class="rounded-xl border border-violet-400/25 bg-[#080d1a] p-3 space-y-2">
@@ -1897,6 +1927,58 @@
       next.classList.toggle('opacity-40',next.disabled); next.classList.toggle('cursor-not-allowed',next.disabled);
     }
 
+    function getFullVideoEffectFilter(effect) {
+      return ({none:'',cinematic:'contrast(1.12) saturate(1.08)',bw:'grayscale(1)',vintage:'sepia(.38) saturate(.82) contrast(1.04)',vivid:'saturate(1.32) contrast(1.08)',soft:'saturate(.88) brightness(1.04)'})[effect] || '';
+    }
+
+    function selectFullVideoEffect(effect) {
+      document.querySelectorAll('[data-full-effect]').forEach(button => {
+        const active = button.dataset.fullEffect === effect;
+        button.classList.toggle('border-cyan-400/60',active);
+        button.classList.toggle('bg-cyan-500/15',active);
+        button.classList.toggle('border-white/10',!active);
+      });
+      updateFullVideoEditing();
+    }
+
+    function updateFullVideoEditing() {
+      const p = getActiveProject();
+      const read = (id, fallback) => Number(document.getElementById(id)?.value ?? fallback);
+      const settings = {
+        brightness:read('fullBrightness',100), contrast:read('fullContrast',100),
+        saturation:read('fullSaturation',100), warmth:read('fullWarmth',0),
+        effect:document.querySelector('[data-full-effect][class*="bg-cyan-500/15"]')?.dataset.fullEffect || 'none',
+        overlayText:(document.getElementById('fullOverlayText')?.value || '').trim().slice(0,180),
+        overlayLanguage:document.getElementById('fullOverlayLanguage')?.value || 'en',
+        overlayPosition:document.getElementById('fullOverlayPosition')?.value || 'bottom'
+      };
+      ['brightness','contrast','saturation','warmth'].forEach(key => {
+        const label=document.getElementById('full'+key[0].toUpperCase()+key.slice(1)+'Value');
+        if(label) label.textContent=settings[key]+'%';
+      });
+      if(p) p.fullVideoEditSettings=settings;
+      const video=document.getElementById('realVideoElement');
+      if(video) video.style.filter='brightness('+settings.brightness+'%) contrast('+settings.contrast+'%) saturate('+settings.saturation+'%) sepia('+settings.warmth+'%) '+getFullVideoEffectFilter(settings.effect);
+      const overlay=document.getElementById('fullVideoTextPreview');
+      if(overlay) {
+        overlay.textContent=settings.overlayText;
+        overlay.dir=settings.overlayLanguage==='ur'?'rtl':'ltr';
+        overlay.style.fontFamily=settings.overlayLanguage==='ur'?'"Noto Nastaliq Urdu","Noto Naskh Arabic",Arial:'Arial,sans-serif';
+        overlay.style.top=settings.overlayPosition==='top'?'8%':settings.overlayPosition==='middle'?'46%':'82%';
+        overlay.classList.toggle('hidden',!settings.overlayText);
+      }
+    }
+
+    function resetFullVideoEditing() {
+      const defaults={fullBrightness:100,fullContrast:100,fullSaturation:100,fullWarmth:0};
+      Object.entries(defaults).forEach(([id,value])=>{const el=document.getElementById(id);if(el)el.value=value;});
+      const text=document.getElementById('fullOverlayText'); if(text)text.value='';
+      const lang=document.getElementById('fullOverlayLanguage'); if(lang)lang.value='en';
+      const pos=document.getElementById('fullOverlayPosition'); if(pos)pos.value='bottom';
+      selectFullVideoEffect('none');
+      updateFullVideoEditing();
+    }
+
     function selectVideoEffect(effect) {
       document.querySelectorAll('[data-video-effect]').forEach(button => {
         const active = button.dataset.videoEffect === effect;
@@ -2201,6 +2283,7 @@
 
       renderViralShortsPanel();
       updateWorkflowProgress();
+      updateFullVideoEditing();
       if (autoRunClipper) {
         startViralClippingEngine();
       }
