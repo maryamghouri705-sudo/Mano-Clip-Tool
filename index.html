@@ -577,14 +577,16 @@
             <div class="h-1.5 w-full rounded-full bg-slate-700 overflow-hidden">
               <div id="shortDownloadProgress" class="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-200" style="width:0%"></div>
             </div>
-            <div class="flex items-center gap-2 rounded-md bg-[#101a2a] border border-white/5 px-2 py-1">
-              <label for="zoomLevelSelect" class="text-[10px] font-bold text-slate-300 shrink-0">Short Zoom</label>
-              <input id="zoomLevelSelect" type="range" min="1" max="1.4" step="0.05" value="1" oninput="updateZoomPreview(this.value)" class="flex-1 accent-cyan-400 h-1.5 cursor-pointer" />
-              <span id="zoomLevelLabel" class="text-[10px] font-mono text-emerald-300 w-10 text-right">1.00x</span>
-            </div>
-            <div class="flex items-center justify-between gap-2">
-              <span id="shortDownloadPercent" class="text-[8px] font-mono text-slate-500">0%</span>
-              <button id="shortDownloadButton" type="button" onclick="downloadNextShort()" class="px-3 py-1 rounded-md emerald-cyan-btn text-slate-950 text-[10px] font-extrabold whitespace-nowrap cursor-pointer">⬇ Download Short 1</button>
+            <div class="grid grid-cols-[minmax(0,1fr)_auto] items-stretch gap-2">
+              <div class="min-w-0 flex items-center gap-2 rounded-md bg-[#101a2a] border border-cyan-400/20 px-2 py-1">
+                <label for="zoomLevelSelect" class="text-[10px] font-bold text-slate-300 shrink-0">Short Zoom</label>
+                <input id="zoomLevelSelect" type="range" min="1" max="1.4" step="0.05" value="1" oninput="updateZoomPreview(this.value)" class="min-w-0 flex-1 accent-cyan-400 h-1.5 cursor-pointer" />
+                <span id="zoomLevelLabel" class="text-[10px] font-mono text-emerald-300 w-10 text-right">1.00x</span>
+              </div>
+              <div class="flex flex-col items-end justify-center gap-1 rounded-md bg-[#101a2a] border border-emerald-400/20 px-2 py-1">
+                <button id="shortDownloadButton" type="button" onclick="downloadNextShort()" class="px-3 py-1 rounded-md emerald-cyan-btn text-slate-950 text-[10px] font-extrabold whitespace-nowrap cursor-pointer">⬇ Download Short 1</button>
+                <span id="shortDownloadPercent" class="text-[8px] font-mono text-slate-500 self-end">0%</span>
+              </div>
             </div>
           </div>
         <!-- Bottom Timeline Panel (Matching Capture 2 Ruler & Track) -->
