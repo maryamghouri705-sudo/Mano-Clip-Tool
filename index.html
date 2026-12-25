@@ -340,16 +340,18 @@
           <span>Viral Clips</span>
         </div>
         <span id="stepConnector2" class="w-6 h-[1px] bg-slate-700"></span>
+        <div id="stepFullVideoPill" class="flex items-center gap-1.5 text-slate-500"><span data-step-icon class="w-4 h-4 rounded-full border border-slate-600 flex items-center justify-center text-[10px] font-black"></span><span>Full Video</span></div>
+        <span id="stepConnector3" class="w-6 h-[1px] bg-slate-700"></span>
         <div id="stepEditPill" class="flex items-center gap-1.5 text-slate-500">
           <span data-step-icon class="w-4 h-4 rounded-full border border-slate-600 flex items-center justify-center text-[10px] font-black"></span>
           <span>Edit</span>
         </div>
-        <span id="stepConnector3" class="w-6 h-[1px] bg-slate-700"></span>
+        <span id="stepConnector4" class="w-6 h-[1px] bg-slate-700"></span>
         <div id="stepBrollPill" class="flex items-center gap-1.5 text-slate-500">
           <span data-step-icon class="w-4 h-4 rounded-full border border-slate-600 flex items-center justify-center text-[10px] font-black"></span>
           <span>B-Roll</span>
         </div>
-        <span id="stepConnector4" class="w-6 h-[1px] bg-slate-700"></span>
+        <span id="stepConnector5" class="w-6 h-[1px] bg-slate-700"></span>
         <div id="stepRenderPill" class="flex items-center gap-1.5 text-slate-500">
           <span data-step-icon class="w-4 h-4 rounded-full border border-slate-600 flex items-center justify-center text-[10px] font-black"></span>
           <span>Rendering</span>
@@ -482,15 +484,11 @@
                     </div>
         </div>
 
-        <!-- Bottom Navigation Row: Back and Start Clipping (at bottom) -->
-        <div class="pt-3 mb-2 border-t border-white/10 flex items-center justify-between gap-2 shrink-0 sticky bottom-0 z-20 bg-[#0b1220]">
-          <button onclick="backToProjects()" class="px-3 py-2.5 rounded-xl hover:bg-white/5 text-xs font-bold text-slate-400 hover:text-white transition cursor-pointer">
-            ‹ Back
-          </button>
-          <button id="startClippingBtn" onclick="startViralClippingEngine()" class="flex-1 py-2.5 px-4 rounded-xl emerald-cyan-btn text-slate-950 font-black text-xs tracking-wide transition transform active:scale-95 flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-500/25 cursor-pointer">
-            <span>Start clipping</span>
-            <span>›</span>
-          </button>
+        <!-- Bottom Navigation Row: separate Short Video and Full Video paths. -->
+        <div class="pt-3 mb-2 border-t border-white/10 flex items-center gap-2 shrink-0 sticky bottom-0 z-20 bg-[#0b1220]">
+          <button onclick="backToProjects()" class="px-3 py-2.5 rounded-xl hover:bg-white/5 text-xs font-bold text-slate-400 hover:text-white transition cursor-pointer">‹ Back</button>
+          <button id="shortVideoModeBtn" type="button" onclick="startViralClippingEngine()" class="flex-1 py-2.5 px-2 rounded-xl emerald-cyan-btn text-slate-950 font-black text-xs tracking-wide transition transform active:scale-95 flex items-center justify-center gap-1 shadow-lg shadow-emerald-500/25 cursor-pointer">Short Video ›</button>
+          <button id="fullVideoModeBtn" type="button" onclick="startFullVideoStage()" class="flex-1 py-2.5 px-2 rounded-xl border border-cyan-400/40 bg-cyan-500/10 text-cyan-100 font-black text-xs tracking-wide transition transform active:scale-95 flex items-center justify-center gap-1 cursor-pointer hover:bg-cyan-500/20">Full Video ›</button>
         </div>
 
       </section>
@@ -1980,6 +1978,7 @@
         };
       }
       if (typeof proj.workflow.stage !== 'number') proj.workflow.stage = 0;
+      if (typeof proj.workflow.fullVideo !== 'boolean') proj.workflow.fullVideo = false;
       if (!proj.workflow.progress) proj.workflow.progress = {};
       return proj.workflow;
     }
@@ -1996,37 +1995,43 @@
     function renderWorkflowNav() {
       const proj = getActiveProject(); if (!proj) return;
       const w = ensureWorkflowState(proj);
-      const keys = ['video','clips','edit','broll','render'];
-      const names = ['1 · Select Video','2 · Viral Clips','3 · Editing','4 · B-Roll','5 · Rendering'];
+      const keys = ['video','clips','fullVideo','edit','broll','render'];
+      const names = ['1 · Select Video','2 · Viral Clips','3 · Full Video','4 · Editing','5 · B-Roll','6 · Rendering'];
       const host = document.getElementById('workflowStageButtons');
       const next = document.getElementById('workflowNextBtn');
       const help = document.getElementById('workflowStageHelp');
       if (!host || !next || !help) return;
-      const unlocked = [true, !!w.video, !!w.clips, !!w.edit, !!w.broll];
+      const activeMode = proj.videoMode || 'short';
+      const selectedReady = activeMode === 'full' ? !!w.fullVideo : !!w.clips;
+      const unlocked = [true, !!w.video, !!w.video, selectedReady, !!w.edit, !!w.broll];
       host.innerHTML = names.map((name,i) => {
-        const done = !!w[keys[i]], active = w.stage === i, disabled = !unlocked[i];
-        return '<button type="button" onclick="'+(i===2?'startEditingStage()':'goWorkflowStage('+i+')')+'" '+(disabled?'disabled':'')+
+        const done = !!w[keys[i]], active = w.stage === i, disabled = !unlocked[i] || (i===1 && activeMode==='full') || (i===2 && activeMode==='short' && !!w.clips);
+        return '<button type="button" onclick="'+(i===3?'startEditingStage()':'goWorkflowStage('+i+')')+'" '+(disabled?'disabled':'')+
           ' class="px-2.5 py-2 rounded-lg border text-[10px] sm:text-xs font-extrabold transition '+
           (done?'bg-emerald-500/15 border-emerald-400/50 text-emerald-300':active?'bg-cyan-500/15 border-cyan-400/60 text-white':'bg-slate-800/70 border-slate-700 text-slate-400')+
           (disabled?' opacity-40 cursor-not-allowed':' cursor-pointer hover:border-cyan-300')+'">'+(done?'✓ ':'')+name+'</button>';
       }).join('');
       const messages = [
-        w.video ? 'Video uploaded ✓ Press Next to start Viral Clips.' : 'Step 1: Upload your video. The app will show ✓ when it is ready.',
-        w.clips ? 'Viral clips are ready ✓ Press Next to move to Editing.' : 'Step 2: Choose your clip settings and press Start Clipping. Wait for the ready confirmation.',
-        w.edit ? 'Editing applied ✓ The report above lists the saved export settings. Press Next to open B-Roll.' : 'Step 3: Press Editing to apply your framing, quality and zoom settings and display the completion report.',
-        w.broll ? 'B-Roll ready ✓ The workflow has moved to Rendering automatically.' : 'Step 4: Turn B-Roll ON and wait for READY ✓. It will move to Rendering automatically, or turn it OFF to skip.',
-        w.render ? 'Rendering complete ✓ Your Shorts have been exported.' : 'Step 5: Press Start Rendering to export your Shorts.'
+        w.video ? 'Video uploaded ✓ Choose Short Video or Full Video below.' : 'Step 1: Upload your video and wait for the ready check.',
+        activeMode === 'full' ? 'Short mode is not selected. Use Full Video below.' : (w.clips ? 'Short clips are ready ✓ Press Next to continue.' : 'Choose Short Video below to find viral clips.'),
+        activeMode === 'short' ? 'Full Video mode is not selected. Continue with your Short clips.' : (w.fullVideo ? 'Full uploaded video selected ✓ Press Next to continue.' : 'Choose Full Video below to use the complete uploaded video.'),
+        w.edit ? 'Editing applied ✓ Shared effects, color and text settings are saved. Press Next for B-Roll.' : 'Press Editing to apply the shared framing, Effects Gallery, color and text settings.',
+        w.broll ? 'B-Roll ready ✓ Press Next to move to Rendering.' : 'Turn B-Roll ON and wait for READY ✓, or turn it OFF to skip.',
+        w.render ? 'Rendering complete ✓ Your selected video mode has been exported.' : 'Press Start Rendering to export the selected video mode.'
       ];
       const activeProject = getActiveProject();
       const externalOnly = !!activeProject?.externalEmbedUrl && !activeProject?.isRealVideo;
       help.textContent = externalOnly
         ? 'YouTube link is playing as an external preview only. Cutting, AI clips, timeline, face tracking and rendering cannot access this iframe. Click Change and upload the authorized MP4/MOV video file to enable these tools.'
         : (messages[w.stage] || messages[0]);
-      next.textContent = externalOnly ? 'Upload video to enable cutting' : (w.stage === 4 ? (w.render ? '✓ Rendered' : 'Start Rendering ›') : 'Next: '+['Select Video','Viral Clips','Editing','B-Roll','Rendering'][w.stage+1]+' ›');
-      const waitingForBroll = w.stage===3 && !!activeProject?.brollEnabled &&
+      next.textContent = externalOnly ? 'Upload video to enable editing' : (w.stage === 5 ? (w.render ? '✓ Rendered' : 'Start Rendering ›') : 'Next: '+['Select Video','Viral Clips','Full Video','Editing','B-Roll','Rendering'][w.stage+1]+' ›');
+      const waitingForBroll = w.stage===4 && !!activeProject?.brollEnabled &&
         (!!activeProject?.brollProcessing || ((!activeProject?.brollError && !activeProject?.brollNoTopics) && (!w.broll || !(activeProject?.brollItems || []).length)));
-      next.disabled = externalOnly || (w.stage===0 && !w.video) || (w.stage===1 && !w.clips) ||
-        waitingForBroll || (w.stage===4 && !!w.render) || (w.stage===4 && !!w.rendering);
+      next.disabled = externalOnly || (w.stage===0 && !w.video) ||
+        (w.stage===1 && activeMode==='short' && !w.clips) ||
+        (w.stage===2 && activeMode==='full' && !w.fullVideo) ||
+        (w.stage===3 && !selectedReady) || waitingForBroll ||
+        (w.stage===5 && !!w.render) || (w.stage===5 && !!w.rendering);
       next.classList.toggle('opacity-40',next.disabled); next.classList.toggle('cursor-not-allowed',next.disabled);
     }
 
@@ -2369,16 +2374,19 @@
     function goWorkflowStage(index) {
       const p=getActiveProject(); if(!p) return;
       const w=ensureWorkflowState(p);
-      const unlocked=[true,!!w.video,!!w.clips,!!w.edit,!!w.broll];
-      if(!unlocked[index]) { showToast('Please complete the previous stage first.'); return; }
+      const activeMode=p.videoMode||'short';
+      const selectedReady=activeMode==='full'?!!w.fullVideo:!!w.clips;
+      const unlocked=[true,!!w.video,!!w.video,selectedReady,!!w.edit,!!w.broll];
+      if(!unlocked[index] || (index===1&&activeMode==='full') || (index===2&&activeMode==='short'&&!!w.clips)) { showToast('Please complete or select the required video mode first.'); return; }
       w.stage=index; updateWorkflowProgress();
     }
 
     async function startEditingStage() {
       const p = getActiveProject(); if (!p) return;
       const w = ensureWorkflowState(p);
-      if (!w.clips) { showToast('Please create Viral Clips first.'); return; }
-      w.stage = 2;
+      const mode=p.videoMode||'short';
+      if (mode==='full' ? !w.fullVideo : !w.clips) { showToast(mode==='full'?'Please select Full Video first.':'Please create Viral Clips first.'); return; }
+      w.stage = 3;
       w.edit = false;
       w.progress.edit = 0;
       updateWorkflowProgress();
@@ -2456,6 +2464,7 @@
       const stages = [
         { key: 'video', id: 'stepSelectPill', label: 'Select Video' },
         { key: 'clips', id: 'stepViralPill', label: 'Viral Clips' },
+        { key: 'fullVideo', id: 'stepFullVideoPill', label: 'Full Video' },
         { key: 'edit', id: 'stepEditPill', label: 'Editing' },
         { key: 'broll', id: 'stepBrollPill', label: 'B-Roll' },
         { key: 'render', id: 'stepRenderPill', label: 'Rendering' }
@@ -2467,10 +2476,11 @@
         const done = pendingVideo ? false : (!!workflow[stage.key] || Number(workflow.progress?.[stage.key]) >= 100);
         const active = !done && (
           index === 0 ||
-          (index === 1 && workflow.video) ||
-          (index === 2 && workflow.clips) ||
-          (index === 3 && workflow.edit) ||
-          (index === 4 && workflow.broll)
+          (index === 1 && workflow.video && (proj.videoMode||'short')==='short') ||
+          (index === 2 && workflow.video && (proj.videoMode||'short')==='full') ||
+          (index === 3 && (workflow.clips||workflow.fullVideo)) ||
+          (index === 4 && workflow.edit) ||
+          (index === 5 && workflow.broll)
         );
         const failed = stage.key === 'render' && !!workflow.renderError;
         const icon = pill.querySelector('[data-step-icon]');
@@ -2485,7 +2495,7 @@
         }
         pill.title = done ? stage.label + ' completed' : failed ? stage.label + ' failed — retry export' : (Number(workflow.progress?.[stage.key]) > 0 ? stage.label + ' ' + workflow.progress[stage.key] + '% complete' : active ? stage.label + ' ready to start' : stage.label + ' waiting');
       });
-      [1, 2, 3, 4].forEach((number) => {
+      [1, 2, 3, 4, 5].forEach((number) => {
         const connector = document.getElementById('stepConnector' + number);
         if (connector) connector.className = 'w-6 h-[1px] ' +
           (workflow[stages[number - 1].key] ? 'bg-emerald-500/70' : 'bg-slate-700');
