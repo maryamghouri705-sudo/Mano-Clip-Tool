@@ -2219,10 +2219,11 @@
         const el=document.getElementById(id), label=document.getElementById(id+'Value');
         if(el && label) label.textContent=el.value+'%';
       });
+      const basic = ' brightness('+Number(document.getElementById('brightnessEdit')?.value ?? 100)+'%) contrast('+Number(document.getElementById('contrastEdit')?.value ?? 100)+'%) saturate('+Number(document.getElementById('saturationEdit')?.value ?? 100)+'%) sepia('+Number(document.getElementById('warmthEdit')?.value ?? 0)+'%)';
       const tuning = ' brightness('+light+'%) contrast('+detail+'%) saturate('+color+'%) sepia('+warmth+'%)';
-      if (preview) preview.style.filter = base + tuning;
+      if (preview) preview.style.filter = basic + base + tuning;
       const fullPreview = document.getElementById('realVideoElement');
-      if (fullPreview) fullPreview.style.filter = base + tuning;
+      if (fullPreview) fullPreview.style.filter = basic + base + tuning;
       const overlay = document.getElementById('shortTextPreviewOverlay');
       const text = (document.getElementById('overlayText')?.value || '').trim();
       if (overlay) {
