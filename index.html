@@ -723,6 +723,14 @@
               <button type="button" data-video-effect="fadedPastel" data-full-effect="fadedPastel" onclick="selectSharedVideoEffect('fadedPastel')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">🌸</span>Faded Pastel</button>
               <button type="button" data-video-effect="silverScreen" data-full-effect="silverScreen" onclick="selectSharedVideoEffect('silverScreen')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">🎥</span>Silver Screen</button>
               <button type="button" data-video-effect="amberNoir" data-full-effect="amberNoir" onclick="selectSharedVideoEffect('amberNoir')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">🟠</span>Amber Noir</button>
+              <button type="button" data-video-effect="aerochrome" data-full-effect="aerochrome" onclick="selectSharedVideoEffect('aerochrome')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">🌈</span>Aerochrome</button>
+              <button type="button" data-video-effect="technicolor" data-full-effect="technicolor" onclick="selectSharedVideoEffect('technicolor')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">🎬</span>Technicolor</button>
+              <button type="button" data-video-effect="bleachBypass" data-full-effect="bleachBypass" onclick="selectSharedVideoEffect('bleachBypass')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">🎞️</span>Bleach Bypass</button>
+              <button type="button" data-video-effect="kodachrome" data-full-effect="kodachrome" onclick="selectSharedVideoEffect('kodachrome')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">📷</span>Kodachrome</button>
+              <button type="button" data-video-effect="neonNoir" data-full-effect="neonNoir" onclick="selectSharedVideoEffect('neonNoir')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">🌃</span>Neon Noir</button>
+              <button type="button" data-video-effect="goldenCinema" data-full-effect="goldenCinema" onclick="selectSharedVideoEffect('goldenCinema')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">🌅</span>Golden Cinema</button>
+              <button type="button" data-video-effect="infrared" data-full-effect="infrared" onclick="selectSharedVideoEffect('infrared')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">🔴</span>Infrared</button>
+              <button type="button" data-video-effect="chrome" data-full-effect="chrome" onclick="selectSharedVideoEffect('chrome')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">💿</span>Chrome</button>
             </div>
             <div class="border-t border-cyan-400/15 pt-2 space-y-2">
               <div class="flex items-center justify-between"><span class="text-[10px] font-extrabold text-cyan-200">SELECTED EFFECT SETTINGS</span><button type="button" onclick="resetEffectTuning()" class="text-[9px] text-cyan-300 underline">Reset effect</button></div>
@@ -2013,7 +2021,7 @@
       return ({
         none:'',cinematic:'contrast(1.12) saturate(1.08)',bw:'grayscale(1)',vintage:'sepia(.38) saturate(.82) contrast(1.04)',vivid:'saturate(1.32) contrast(1.08)',soft:'saturate(.88) brightness(1.04)',
         warm:'sepia(.22) saturate(1.12)',cool:'hue-rotate(12deg) saturate(1.12)',dramatic:'contrast(1.32) saturate(1.18)',glow:'brightness(1.12) saturate(1.16)',fade:'contrast(.82) saturate(.78) brightness(1.08)',teal:'hue-rotate(-18deg) saturate(1.2)',dreamy:'blur(1.2px) brightness(1.1) saturate(1.08)',
-        portrait:'brightness(1.04) saturate(1.08) contrast(1.04)',golden:'sepia(.28) saturate(1.22) brightness(1.04)',sunset:'sepia(.34) hue-rotate(-8deg) saturate(1.28)',rose:'sepia(.16) hue-rotate(-18deg) saturate(1.2)',pastel:'saturate(.72) brightness(1.12) contrast(.9)',matte:'contrast(.8) saturate(.92) brightness(1.04)',crisp:'contrast(1.22) saturate(1.12)',noir:'grayscale(1) contrast(1.28)',film:'sepia(.1) contrast(1.08) saturate(1.04)',retro:'sepia(.24) hue-rotate(-10deg) contrast(1.06)',autumn:'sepia(.2) hue-rotate(-22deg) saturate(1.22)',ice:'hue-rotate(18deg) saturate(1.12) brightness(1.05)',emerald:'hue-rotate(-28deg) saturate(1.24)',cyberpunk:'hue-rotate(42deg) saturate(1.5) contrast(1.14)',underwater:'hue-rotate(22deg) saturate(1.12) brightness(.96)',bleach:'contrast(1.28) saturate(.62) brightness(1.08)',cinemaTeal:'hue-rotate(-14deg) saturate(1.3) contrast(1.12)',softFocus:'blur(.7px) brightness(1.08) saturate(1.08)',brightPop:'brightness(1.18) contrast(1.12) saturate(1.22)',deepBlue:'hue-rotate(30deg) saturate(1.18) contrast(1.1)',tealOrange:'hue-rotate(-22deg) saturate(1.24) contrast(1.1)',kodakPrint:'sepia(.12) saturate(1.12) contrast(1.12)',portra:'sepia(.12) saturate(.92) brightness(1.04) contrast(.96)',cinestill:'hue-rotate(-12deg) sepia(.12) saturate(1.3) contrast(1.12)',fuji:'hue-rotate(-6deg) saturate(1.25) contrast(1.06)',ektachrome:'saturate(1.28) contrast(1.12) hue-rotate(4deg)',tungsten:'hue-rotate(18deg) saturate(1.12) brightness(.96)',moonlight:'hue-rotate(22deg) saturate(.82) brightness(.9) contrast(1.1)',dayForNight:'hue-rotate(18deg) saturate(.72) brightness(.72) contrast(1.15)',commercial:'contrast(1.08) saturate(1.05) brightness(1.03)',skinTone:'sepia(.08) saturate(1.06) brightness(1.04)',food:'saturate(1.35) contrast(1.12) brightness(1.04)',travel:'saturate(1.18) contrast(1.08) brightness(1.04)',forest:'hue-rotate(-24deg) saturate(1.2) contrast(1.08)',desert:'sepia(.24) hue-rotate(-6deg) saturate(1.12)',arctic:'hue-rotate(28deg) saturate(.95) contrast(1.08)',midnight:'hue-rotate(24deg) saturate(1.1) brightness(.82) contrast(1.16)',fadedPastel:'sepia(.08) saturate(.78) brightness(1.12) contrast(.88)',silverScreen:'grayscale(.85) contrast(1.18) brightness(1.04)',amberNoir:'sepia(.28) contrast(1.18) saturate(.92)'
+        portrait:'brightness(1.04) saturate(1.08) contrast(1.04)',golden:'sepia(.28) saturate(1.22) brightness(1.04)',sunset:'sepia(.34) hue-rotate(-8deg) saturate(1.28)',rose:'sepia(.16) hue-rotate(-18deg) saturate(1.2)',pastel:'saturate(.72) brightness(1.12) contrast(.9)',matte:'contrast(.8) saturate(.92) brightness(1.04)',crisp:'contrast(1.22) saturate(1.12)',noir:'grayscale(1) contrast(1.28)',film:'sepia(.1) contrast(1.08) saturate(1.04)',retro:'sepia(.24) hue-rotate(-10deg) contrast(1.06)',autumn:'sepia(.2) hue-rotate(-22deg) saturate(1.22)',ice:'hue-rotate(18deg) saturate(1.12) brightness(1.05)',emerald:'hue-rotate(-28deg) saturate(1.24)',cyberpunk:'hue-rotate(42deg) saturate(1.5) contrast(1.14)',underwater:'hue-rotate(22deg) saturate(1.12) brightness(.96)',bleach:'contrast(1.28) saturate(.62) brightness(1.08)',cinemaTeal:'hue-rotate(-14deg) saturate(1.3) contrast(1.12)',softFocus:'blur(.7px) brightness(1.08) saturate(1.08)',brightPop:'brightness(1.18) contrast(1.12) saturate(1.22)',deepBlue:'hue-rotate(30deg) saturate(1.18) contrast(1.1)',tealOrange:'hue-rotate(-22deg) saturate(1.24) contrast(1.1)',kodakPrint:'sepia(.12) saturate(1.12) contrast(1.12)',portra:'sepia(.12) saturate(.92) brightness(1.04) contrast(.96)',cinestill:'hue-rotate(-12deg) sepia(.12) saturate(1.3) contrast(1.12)',fuji:'hue-rotate(-6deg) saturate(1.25) contrast(1.06)',ektachrome:'saturate(1.28) contrast(1.12) hue-rotate(4deg)',tungsten:'hue-rotate(18deg) saturate(1.12) brightness(.96)',moonlight:'hue-rotate(22deg) saturate(.82) brightness(.9) contrast(1.1)',dayForNight:'hue-rotate(18deg) saturate(.72) brightness(.72) contrast(1.15)',commercial:'contrast(1.08) saturate(1.05) brightness(1.03)',skinTone:'sepia(.08) saturate(1.06) brightness(1.04)',food:'saturate(1.35) contrast(1.12) brightness(1.04)',travel:'saturate(1.18) contrast(1.08) brightness(1.04)',forest:'hue-rotate(-24deg) saturate(1.2) contrast(1.08)',desert:'sepia(.24) hue-rotate(-6deg) saturate(1.12)',arctic:'hue-rotate(28deg) saturate(.95) contrast(1.08)',midnight:'hue-rotate(24deg) saturate(1.1) brightness(.82) contrast(1.16)',fadedPastel:'sepia(.08) saturate(.78) brightness(1.12) contrast(.88)',silverScreen:'grayscale(.85) contrast(1.18) brightness(1.04)',amberNoir:'sepia(.28) contrast(1.18) saturate(.92)',aerochrome:'hue-rotate(115deg) saturate(1.55) contrast(1.12)',technicolor:'saturate(1.65) contrast(1.18) sepia(.08)',bleachBypass:'grayscale(.38) contrast(1.42) saturate(.72)',kodachrome:'sepia(.12) saturate(1.42) contrast(1.16) hue-rotate(-6deg)',neonNoir:'grayscale(.18) hue-rotate(285deg) saturate(1.8) contrast(1.3)',goldenCinema:'sepia(.22) saturate(1.35) contrast(1.12) brightness(1.04)',infrared:'hue-rotate(155deg) saturate(1.65) contrast(1.12)',chrome:'saturate(.72) contrast(1.35) brightness(1.04)'
       })[effect] || '';
     }
 
@@ -2039,7 +2047,7 @@
       const ids=['brightnessEdit','contrastEdit','saturationEdit','warmthEdit','effectStrength','effectLight','effectContrast','effectColor','effectWarmth','overlayText','overlayLanguage','overlayPosition','fullBrightness','fullContrast','fullSaturation','fullWarmth','fullOverlayText','fullOverlayLanguage','fullOverlayPosition'];
       const values={};
       ids.forEach(id=>{const el=document.getElementById(id);if(el) values[id]=el.value;});
-      values.effect=document.querySelector('[data-video-effect].selected')?.dataset.videoEffect || 'none';
+      values.effects=getSelectedVideoEffects(); values.effect=values.effects.at(-1)||'none';
       try { localStorage.setItem(key,JSON.stringify({version:1,values,savedAt:Date.now()})); }
       catch(err) { console.warn('Editor autosave unavailable:',err); }
     }
@@ -2049,12 +2057,9 @@
         const saved=JSON.parse(localStorage.getItem(key)||'null');
         if(!saved || saved.version!==1 || !saved.values) return false;
         Object.entries(saved.values).forEach(([id,value])=>{const el=document.getElementById(id);if(el) el.value=value;});
-        const effect=saved.values.effect || 'none';
-        document.querySelectorAll('[data-video-effect]').forEach(btn=>btn.classList.toggle('selected',btn.dataset.videoEffect===effect));
-        document.querySelectorAll('[data-full-effect]').forEach(btn=>{
-          const active=btn.dataset.fullEffect===effect;
-          btn.classList.toggle('border-cyan-400/60',active);btn.classList.toggle('bg-cyan-500/15',active);btn.classList.toggle('border-white/10',!active);
-        });
+        const effects=Array.isArray(saved.values.effects)?saved.values.effects:(saved.values.effect&&saved.values.effect!=='none'?[saved.values.effect]:[]);
+        document.querySelectorAll('[data-video-effect]').forEach(b=>{const a=effects.includes(b.dataset.videoEffect)||(b.dataset.videoEffect==='none'&&!effects.length);b.classList.toggle('selected',a);b.classList.toggle('border-violet-400/60',a&&b.dataset.videoEffect!=='none');b.classList.toggle('bg-violet-500/15',a&&b.dataset.videoEffect!=='none');});
+        document.querySelectorAll('[data-full-effect]').forEach(b=>{const a=effects.includes(b.dataset.fullEffect)||(b.dataset.fullEffect==='none'&&!effects.length);b.classList.toggle('border-cyan-400/60',a);b.classList.toggle('bg-cyan-500/15',a);b.classList.toggle('border-white/10',!a);});
         const p=project;
         p.editSettings={...(p.editSettings||{}),brightness:Number(saved.values.brightnessEdit??100),contrast:Number(saved.values.contrastEdit??100),saturation:Number(saved.values.saturationEdit??100),warmth:Number(saved.values.warmthEdit??0),effect};
         p.effectTuning={strength:Number(saved.values.effectStrength??100),light:Number(saved.values.effectLight??100),contrast:Number(saved.values.effectContrast??100),color:Number(saved.values.effectColor??100),warmth:Number(saved.values.effectWarmth??0)};
@@ -2079,7 +2084,8 @@
       const settings = {
         brightness:read('fullBrightness',100), contrast:read('fullContrast',100),
         saturation:read('fullSaturation',100), warmth:read('fullWarmth',0),
-        effect:document.querySelector('[data-full-effect][class*="bg-cyan-500/15"]')?.dataset.fullEffect || 'none',
+        effect:document.querySelector('[data-full-effect][class*="bg-cyan-500/15"]:not([data-full-effect="none"])')?.dataset.fullEffect || 'none',
+        effects:getSelectedVideoEffects(),
         overlayText:(document.getElementById('fullOverlayText')?.value || '').trim().slice(0,180),
         overlayLanguage:document.getElementById('fullOverlayLanguage')?.value || 'en',
         overlayPosition:document.getElementById('fullOverlayPosition')?.value || 'bottom'
@@ -2088,10 +2094,10 @@
         const label=document.getElementById('full'+key[0].toUpperCase()+key.slice(1)+'Value');
         if(label) label.textContent=settings[key]+'%';
       });
-      if(p) p.fullVideoEditSettings={...(p.fullVideoEditSettings||{}),...settings};
+      if(p) p.fullVideoEditSettings={...(p.fullVideoEditSettings||{}),...settings,effects:getSelectedVideoEffects()};
       saveEditingAutosave(p);
       const video=document.getElementById('realVideoElement');
-      if(video) video.style.filter='brightness('+settings.brightness+'%) contrast('+settings.contrast+'%) saturate('+settings.saturation+'%) sepia('+settings.warmth+'%) '+getFullVideoEffectFilter(settings.effect);
+      if(video) video.style.filter='brightness('+settings.brightness+'%) contrast('+settings.contrast+'%) saturate('+settings.saturation+'%) sepia('+settings.warmth+'%) '+(settings.effects||[settings.effect]).filter(Boolean).map(getFullVideoEffectFilter).join(' ');
       const overlay=document.getElementById('fullVideoTextPreview');
       if(overlay) {
         overlay.textContent=settings.overlayText;
@@ -2106,9 +2112,9 @@
       const settings=project?.fullVideoEditSettings || {};
       const values={fullBrightness:settings.brightness??100,fullContrast:settings.contrast??100,fullSaturation:settings.saturation??100,fullWarmth:settings.warmth??0,fullOverlayText:settings.overlayText??'',fullOverlayLanguage:settings.overlayLanguage??'en',fullOverlayPosition:settings.overlayPosition??'bottom'};
       Object.entries(values).forEach(([id,value])=>{const el=document.getElementById(id);if(el)el.value=value;});
-      const effect= settings.effect || 'none';
+      const effects=Array.isArray(settings.effects)?settings.effects:(settings.effect&&settings.effect!=='none'?[settings.effect]:[]);
       document.querySelectorAll('[data-full-effect]').forEach(button=>{
-        const active=button.dataset.fullEffect===effect;
+        const active=effects.includes(button.dataset.fullEffect)||(button.dataset.fullEffect==='none'&&!effects.length);
         button.classList.toggle('border-cyan-400/60',active);
         button.classList.toggle('bg-cyan-500/15',active);
         button.classList.toggle('border-white/10',!active);
@@ -2125,20 +2131,16 @@
       updateFullVideoEditing();
     }
 
-    function selectSharedVideoEffect(effect) {
-      // One gallery selection drives the Shorts and full-video previews together.
-      selectVideoEffect(effect);
-      selectFullVideoEffect(effect);
-      // The shared gallery controls are authoritative for both preview targets.
-      updateEditingTextPreview();
-      const project=getActiveProject();
-      if(project) {
-        project.editSettings=project.editSettings || {};
-        project.editSettings.effect=effect;
-        project.fullVideoEditSettings=project.fullVideoEditSettings || {};
-        project.fullVideoEditSettings.effect=effect;
-      }
-      saveEditingAutosave(project);
+    function getSelectedVideoEffects(){return Array.from(document.querySelectorAll('[data-video-effect].selected')).map(b=>b.dataset.videoEffect).filter(x=>x&&x!=='none');}
+    function selectSharedVideoEffect(effect){
+      const buttons=Array.from(document.querySelectorAll('[data-video-effect]')),target=buttons.find(b=>b.dataset.videoEffect===effect);if(!target)return;
+      if(effect==='none')buttons.forEach(b=>b.classList.remove('selected','border-violet-400/60','bg-violet-500/15'));
+      else{target.classList.toggle('selected');target.classList.toggle('border-violet-400/60',target.classList.contains('selected'));target.classList.toggle('bg-violet-500/15',target.classList.contains('selected'));}
+      const selected=getSelectedVideoEffects();
+      buttons.filter(b=>b.dataset.videoEffect==='none').forEach(b=>b.classList.toggle('selected',!selected.length));
+      document.querySelectorAll('[data-full-effect]').forEach(b=>{const active=selected.includes(b.dataset.fullEffect)||(b.dataset.fullEffect==='none'&&!selected.length);b.classList.toggle('border-cyan-400/60',active);b.classList.toggle('bg-cyan-500/15',active);b.classList.toggle('border-white/10',!active);});
+      const p=getActiveProject();if(p){p.editSettings={...(p.editSettings||{}),effects:selected,effect:selected.at(-1)||'none'};p.fullVideoEditSettings={...(p.fullVideoEditSettings||{}),effects:selected,effect:selected.at(-1)||'none'};}
+      updateEditingTextPreview();updateFullVideoEditing();saveEditingAutosave(p);
     }
 
     function updateEffectTuning() {
@@ -2176,13 +2178,13 @@
 
     function updateEditingTextPreview() {
       const preview = document.getElementById('selectedClipVideoElement');
-      const effect = document.querySelector('[data-video-effect].selected')?.dataset.videoEffect || 'none';
+      const effects=getSelectedVideoEffects();
       const strength = Math.max(0, Math.min(2, Number(document.getElementById('effectStrength')?.value ?? 100) / 100));
       const light = Number(document.getElementById('effectLight')?.value ?? 100);
       const detail = Number(document.getElementById('effectContrast')?.value ?? 100);
       const color = Number(document.getElementById('effectColor')?.value ?? 100);
       const warmth = Number(document.getElementById('effectWarmth')?.value ?? 0);
-      const base = {
+      const effectMap = {
         none:'', cinematic:'contrast('+(1 + .12*strength)+') saturate('+(1 + .08*strength)+')',
         bw:'grayscale('+strength+')', vintage:'sepia('+(.38*strength)+') saturate('+(1-(.18*strength))+') contrast('+(1+.04*strength)+')',
         vivid:'saturate('+(1+.32*strength)+') contrast('+(1+.08*strength)+')', soft:'saturate('+(1-(.12*strength))+') brightness('+(1+.04*strength)+')',
@@ -2213,8 +2215,9 @@
         cinemaTeal:'hue-rotate('+( -14*strength)+'deg) saturate('+(1+.3*strength)+') contrast('+(1+.12*strength)+')',
         softFocus:'blur('+(0.7*strength)+'px) brightness('+(1+.08*strength)+') saturate('+(1+.08*strength)+')',
         brightPop:'brightness('+(1+.18*strength)+') contrast('+(1+.12*strength)+') saturate('+(1+.22*strength)+')',
-        deepBlue:'hue-rotate('+(30*strength)+'deg) saturate('+(1+.18*strength)+') contrast('+(1+.1*strength)+')',tealOrange:'hue-rotate('+(-22*strength)+'deg) saturate('+(1+.24*strength)+') contrast('+(1+.1*strength)+')',kodakPrint:'sepia('+( .12*strength)+') saturate('+(1+.12*strength)+') contrast('+(1+.12*strength)+')',portra:'sepia('+( .12*strength)+') saturate('+(1-.08*strength)+') brightness('+(1+.04*strength)+') contrast('+(1-.04*strength)+')',cinestill:'hue-rotate('+(-12*strength)+'deg) sepia('+( .12*strength)+') saturate('+(1+.3*strength)+') contrast('+(1+.12*strength)+')',fuji:'hue-rotate('+(-6*strength)+'deg) saturate('+(1+.25*strength)+') contrast('+(1+.06*strength)+')',ektachrome:'saturate('+(1+.28*strength)+') contrast('+(1+.12*strength)+') hue-rotate('+(4*strength)+'deg)',tungsten:'hue-rotate('+(18*strength)+'deg) saturate('+(1+.12*strength)+') brightness('+(1-.04*strength)+')',moonlight:'hue-rotate('+(22*strength)+'deg) saturate('+(1-.18*strength)+') brightness('+(1-.1*strength)+') contrast('+(1+.1*strength)+')',dayForNight:'hue-rotate('+(18*strength)+'deg) saturate('+(1-.28*strength)+') brightness('+(1-.28*strength)+') contrast('+(1+.15*strength)+')',commercial:'contrast('+(1+.08*strength)+') saturate('+(1+.05*strength)+') brightness('+(1+.03*strength)+')',skinTone:'sepia('+( .08*strength)+') saturate('+(1+.06*strength)+') brightness('+(1+.04*strength)+')',food:'saturate('+(1+.35*strength)+') contrast('+(1+.12*strength)+') brightness('+(1+.04*strength)+')',travel:'saturate('+(1+.18*strength)+') contrast('+(1+.08*strength)+') brightness('+(1+.04*strength)+')',forest:'hue-rotate('+(-24*strength)+'deg) saturate('+(1+.2*strength)+') contrast('+(1+.08*strength)+')',desert:'sepia('+( .24*strength)+') hue-rotate('+(-6*strength)+'deg) saturate('+(1+.12*strength)+')',arctic:'hue-rotate('+(28*strength)+'deg) saturate('+(1-.05*strength)+') contrast('+(1+.08*strength)+')',midnight:'hue-rotate('+(24*strength)+'deg) saturate('+(1+.1*strength)+') brightness('+(1-.18*strength)+') contrast('+(1+.16*strength)+')',fadedPastel:'sepia('+( .08*strength)+') saturate('+(1-.22*strength)+') brightness('+(1+.12*strength)+') contrast('+(1-.12*strength)+')',silverScreen:'grayscale('+( .85*strength)+') contrast('+(1+.18*strength)+') brightness('+(1+.04*strength)+')',amberNoir:'sepia('+( .28*strength)+') contrast('+(1+.18*strength)+') saturate('+(1-.08*strength)+')'
-      }[effect] || '';
+        deepBlue:'hue-rotate('+(30*strength)+'deg) saturate('+(1+.18*strength)+') contrast('+(1+.1*strength)+')',tealOrange:'hue-rotate('+(-22*strength)+'deg) saturate('+(1+.24*strength)+') contrast('+(1+.1*strength)+')',kodakPrint:'sepia('+( .12*strength)+') saturate('+(1+.12*strength)+') contrast('+(1+.12*strength)+')',portra:'sepia('+( .12*strength)+') saturate('+(1-.08*strength)+') brightness('+(1+.04*strength)+') contrast('+(1-.04*strength)+')',cinestill:'hue-rotate('+(-12*strength)+'deg) sepia('+( .12*strength)+') saturate('+(1+.3*strength)+') contrast('+(1+.12*strength)+')',fuji:'hue-rotate('+(-6*strength)+'deg) saturate('+(1+.25*strength)+') contrast('+(1+.06*strength)+')',ektachrome:'saturate('+(1+.28*strength)+') contrast('+(1+.12*strength)+') hue-rotate('+(4*strength)+'deg)',tungsten:'hue-rotate('+(18*strength)+'deg) saturate('+(1+.12*strength)+') brightness('+(1-.04*strength)+')',moonlight:'hue-rotate('+(22*strength)+'deg) saturate('+(1-.18*strength)+') brightness('+(1-.1*strength)+') contrast('+(1+.1*strength)+')',dayForNight:'hue-rotate('+(18*strength)+'deg) saturate('+(1-.28*strength)+') brightness('+(1-.28*strength)+') contrast('+(1+.15*strength)+')',commercial:'contrast('+(1+.08*strength)+') saturate('+(1+.05*strength)+') brightness('+(1+.03*strength)+')',skinTone:'sepia('+( .08*strength)+') saturate('+(1+.06*strength)+') brightness('+(1+.04*strength)+')',food:'saturate('+(1+.35*strength)+') contrast('+(1+.12*strength)+') brightness('+(1+.04*strength)+')',travel:'saturate('+(1+.18*strength)+') contrast('+(1+.08*strength)+') brightness('+(1+.04*strength)+')',forest:'hue-rotate('+(-24*strength)+'deg) saturate('+(1+.2*strength)+') contrast('+(1+.08*strength)+')',desert:'sepia('+( .24*strength)+') hue-rotate('+(-6*strength)+'deg) saturate('+(1+.12*strength)+')',arctic:'hue-rotate('+(28*strength)+'deg) saturate('+(1-.05*strength)+') contrast('+(1+.08*strength)+')',midnight:'hue-rotate('+(24*strength)+'deg) saturate('+(1+.1*strength)+') brightness('+(1-.18*strength)+') contrast('+(1+.16*strength)+')',fadedPastel:'sepia('+( .08*strength)+') saturate('+(1-.22*strength)+') brightness('+(1+.12*strength)+') contrast('+(1-.12*strength)+')',silverScreen:'grayscale('+( .85*strength)+') contrast('+(1+.18*strength)+') brightness('+(1+.04*strength)+')',amberNoir:'sepia('+( .28*strength)+') contrast('+(1+.18*strength)+') saturate('+(1-.08*strength)+')',aerochrome:'hue-rotate('+(115*strength)+'deg) saturate('+(1+.55*strength)+') contrast('+(1+.12*strength)+')',technicolor:'saturate('+(1+.65*strength)+') contrast('+(1+.18*strength)+') sepia('+( .08*strength)+')',bleachBypass:'grayscale('+( .38*strength)+') contrast('+(1+.42*strength)+') saturate('+(1-.28*strength)+')',kodachrome:'sepia('+( .12*strength)+') saturate('+(1+.42*strength)+') contrast('+(1+.16*strength)+') hue-rotate('+(-6*strength)+'deg)',neonNoir:'grayscale('+( .18*strength)+') hue-rotate('+(285*strength)+'deg) saturate('+(1+.8*strength)+') contrast('+(1+.3*strength)+')',goldenCinema:'sepia('+( .22*strength)+') saturate('+(1+.35*strength)+') contrast('+(1+.12*strength)+') brightness('+(1+.04*strength)+')',infrared:'hue-rotate('+(155*strength)+'deg) saturate('+(1+.65*strength)+') contrast('+(1+.12*strength)+')',chrome:'saturate('+(1-.28*strength)+') contrast('+(1+.35*strength)+') brightness('+(1+.04*strength)+')',aerochrome:'hue-rotate('+(115*strength)+'deg) saturate('+(1+.55*strength)+') contrast('+(1+.12*strength)+')',technicolor:'saturate('+(1+.65*strength)+') contrast('+(1+.18*strength)+') sepia('+( .08*strength)+')',bleachBypass:'grayscale('+( .38*strength)+') contrast('+(1+.42*strength)+') saturate('+(1-.28*strength)+')',kodachrome:'sepia('+( .12*strength)+') saturate('+(1+.42*strength)+') contrast('+(1+.16*strength)+') hue-rotate('+(-6*strength)+'deg)',neonNoir:'grayscale('+( .18*strength)+') hue-rotate('+(285*strength)+'deg) saturate('+(1+.8*strength)+') contrast('+(1+.3*strength)+')',goldenCinema:'sepia('+( .22*strength)+') saturate('+(1+.35*strength)+') contrast('+(1+.12*strength)+') brightness('+(1+.04*strength)+')',infrared:'hue-rotate('+(155*strength)+'deg) saturate('+(1+.65*strength)+') contrast('+(1+.12*strength)+')',chrome:'saturate('+(1-.28*strength)+') contrast('+(1+.35*strength)+') brightness('+(1+.04*strength)+')'
+      };
+      const base=effects.map(x=>effectMap[x]||'').filter(Boolean).join(' ');
       ['effectStrength','effectLight','effectContrast','effectColor','effectWarmth'].forEach(id => {
         const el=document.getElementById(id), label=document.getElementById(id+'Value');
         if(el && label) label.textContent=el.value+'%';
@@ -2293,7 +2296,7 @@
         color:Number(document.getElementById('effectColor')?.value ?? 100),
         warmth:Number(document.getElementById('effectWarmth')?.value ?? 0)
       };
-      proj.editSettings = { ...(proj.editSettings||{}), ratio, subject, quality, zoom, brightness, contrast, saturation, warmth, effect, effectTuning, overlayText, overlayLanguage, overlayPosition, appliedAt: Date.now() };
+      proj.editSettings = { ...(proj.editSettings||{}), ratio, subject, quality, zoom, brightness, contrast, saturation, warmth, effect:effects.at(-1)||'none', effects, effectTuning, overlayText, overlayLanguage, overlayPosition, appliedAt: Date.now() };
       saveEditingAutosave(proj);
       showEditingProgress(75, 'Saving color correction and final export settings…');
       await waitForVisibleProgress();
@@ -3952,7 +3955,7 @@
               };
               const tuned=tuning;
               ctx.save();
-              ctx.filter = 'brightness(' + brightness + '%) contrast(' + contrast + '%) saturate(' + saturation + '%) sepia(' + warmth + '%) brightness('+(tuned.light ?? 100)+'%) contrast('+(tuned.contrast ?? 100)+'%) saturate('+(tuned.color ?? 100)+'%) sepia('+(tuned.warmth ?? 0)+'%)' + (effectFilters[finish.effect] || '');
+              ctx.filter = 'brightness(' + brightness + '%) contrast(' + contrast + '%) saturate(' + saturation + '%) sepia(' + warmth + '%) brightness('+(tuned.light ?? 100)+'%) contrast('+(tuned.contrast ?? 100)+'%) saturate('+(tuned.color ?? 100)+'%) sepia('+(tuned.warmth ?? 0)+'%)' + (Array.isArray(finish.effects)?finish.effects:[finish.effect]).map(x=>effectFilters[x]||'').join(' ');
               ctx.drawImage(source, sx, sy, cw, ch, 0, 0, width, height);
               ctx.restore();
             } else if (!proj.isRealVideo) {
