@@ -776,6 +776,7 @@
         <span class="pointer-events-none block text-sm font-extrabold text-white">Choose Video File (MP4 / MOV)</span>
         <span class="pointer-events-none block text-xs text-slate-400">Auto-extracts viral 9:16 shorts with synced captions & sound</span>
       </label>
+      <div id="newProjectUploadStatus" class="min-h-5 text-[11px] text-cyan-200" role="status" aria-live="polite">Waiting for video selection…</div>
 
       <div class="space-y-2">
         <label class="text-xs font-bold text-slate-300">Or Paste Video URL (Any Website)</label>
@@ -1153,18 +1154,26 @@
     async function handleRealVideoUpload(event) {
       const input = event?.target;
       const file = input?.files?.[0];
-      if (!file) return;
+      const uploadStatus = document.getElementById('newProjectUploadStatus');
+      if (!file) {
+        if (uploadStatus) uploadStatus.textContent = 'No file was received. Please choose the video again.';
+        showToast('No video file was received from the picker. Please try again.', 9000);
+        return;
+      }
+      if (uploadStatus) uploadStatus.textContent = '1/3 · File selected: ' + file.name;
 
       let objectUrl = null;
       let projectAdded = false;
       let newProjectId = null;
       const supportedExtension = /\.(mp4|m4v|mov|webm|ogv|ogg)$/i.test(file.name || '');
       if (!(file.type || '').startsWith('video/') && !supportedExtension) {
+        if (uploadStatus) uploadStatus.textContent = 'File received, but its type is not recognized: ' + (file.type || 'unknown');
         showToast('Please choose a supported video file (MP4, MOV or WebM).', 9000);
         if (input) input.value = '';
         return;
       }
       if (!file.size) {
+        if (uploadStatus) uploadStatus.textContent = 'The selected file is empty (0 bytes).';
         showToast('This video file is empty. Please choose another file.', 9000);
         if (input) input.value = '';
         return;
@@ -1178,6 +1187,7 @@
         try { updateWorkflowProgress(); } catch (uiError) { console.warn('Upload progress display skipped:', uiError); }
 
         objectUrl = URL.createObjectURL(file);
+        if (uploadStatus) uploadStatus.textContent = '2/3 · File accepted. Creating project…';
         showToast('Video selected. Preparing your Studio project…');
 
         const nextCode = String(state.projects.length + 1).padStart(3, '0');
@@ -1196,6 +1206,7 @@
         };
 
         state.projects.unshift(newProj);
+        if (uploadStatus) uploadStatus.textContent = '3/3 · Project created. Opening Studio…';
         projectAdded = true;
         newProjectId = newProj.id;
         state.pendingUploadProgress = 85;
@@ -1206,6 +1217,7 @@
           openStudioForProject(newProj.id, false);
         } catch (studioError) {
           console.error('Studio initializer fallback:', studioError);
+          if (uploadStatus) uploadStatus.textContent = 'Studio had an error; opening the basic video player instead…';
           state.activeProjectId = newProj.id;
           document.getElementById('dashboardView')?.classList.add('hidden');
           document.getElementById('studioView')?.classList.remove('hidden');
@@ -1254,6 +1266,7 @@
         try { updateWorkflowProgress(); } catch (uiError) { console.warn('Upload progress reset skipped:', uiError); }
         if (objectUrl) URL.revokeObjectURL(objectUrl);
         console.error('Video upload error:', err);
+        if (uploadStatus) uploadStatus.textContent = 'Upload stopped: ' + (err?.message || 'unknown error');
         showToast(err.message || 'Could not add this video. Please try again.', 10000);
       } finally {
         state.pendingUploadProgress = null;
