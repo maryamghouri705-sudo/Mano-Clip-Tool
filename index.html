@@ -520,11 +520,8 @@
                 ▶
               </button>
 
-              <!-- Scrubber -->
-              <input id="playerSeekSlider" type="range" min="0" max="100" value="0" oninput="scrubPlayer(this.value)" class="flex-1 accent-emerald-400 h-1.5 bg-white/10 rounded-lg cursor-pointer" />
-
-              <!-- Time Counter -->
-              <span id="timeReadout" class="text-[11px] font-mono text-slate-300 shrink-0">0:00 / 0:30</span>
+              <!-- Playback time only; the single seek control is the Full Video Timeline below. -->
+              <span id="timeReadout" class="ml-auto text-[11px] font-mono text-slate-300 shrink-0">0:00 / 0:30</span>
             </div>
 
             <!-- Dedicated Audio Loudness Row (Guarantees clear volume control) -->
