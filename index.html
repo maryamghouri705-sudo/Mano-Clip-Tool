@@ -2484,7 +2484,7 @@
         const pill = document.getElementById(stage.id);
         if (!pill) return;
         const pendingVideo = stage.key === 'video' && Number.isFinite(state.pendingUploadProgress);
-        const done = pendingVideo ? false : (!!workflow[stage.key] || Number(workflow.progress?.[stage.key]) >= 100);
+        const done = pendingVideo ? false : (stage.key === 'fullVideo' ? (!!workflow.fullVideo && Number(workflow.progress?.fullVideo) >= 100) : (!!workflow[stage.key] || Number(workflow.progress?.[stage.key]) >= 100));
         const active = !done && (
           index === 0 ||
           (index === 1 && workflow.video && (proj.videoMode||'short')==='short') ||
@@ -2975,7 +2975,7 @@
       state.selectedClipIdx=0;
       const w=ensureWorkflowState(proj);
       w.clips=false; w.progress.clips=0;
-      w.fullVideo=true; w.progress.fullVideo=100;
+      w.fullVideo=true; w.progress.fullVideo=0;
       w.edit=false; w.progress.edit=0;
       w.broll=false; w.progress.broll=0;
       w.render=false; w.progress.render=0; w.rendering=false;
@@ -3444,13 +3444,13 @@
       }
       const dl = shortDownloadState[idx] || { status: 'idle', percent: 0 };
       const doneCount = proj.clips.filter((_, i) => shortDownloadState[i]?.status === 'done').length;
-      title.textContent = doneCount === proj.clips.length ? 'ALL SHORTS COMPLETE' : `SHORT ${idx + 1} · ${dl.status === 'working' ? 'DOWNLOADING' : 'READY'}`;
+      title.textContent = proj.videoMode === 'full' ? (dl.status === 'done' ? 'FULL VIDEO COMPLETE' : `FULL VIDEO · ${dl.status === 'working' ? 'RENDERING' : 'READY'}`) : (doneCount === proj.clips.length ? 'ALL SHORTS COMPLETE' : `SHORT ${idx + 1} · ${dl.status === 'working' ? 'DOWNLOADING' : 'READY'}`);
       status.textContent = dl.status === 'done' ? 'Downloaded successfully' : dl.status === 'working' ? (dl.phase || 'Downloading…') : dl.status === 'error' ? 'Download failed · Retry' : `${doneCount} / ${proj.clips.length} downloaded`;
       bar.style.width = `${dl.percent || 0}%`;
       bar.className = `h-full rounded-full transition-all duration-200 ${dl.status === 'done' ? 'bg-emerald-400' : dl.status === 'error' ? 'bg-rose-400' : 'bg-gradient-to-r from-emerald-400 to-cyan-400'}`;
       percent.textContent = `${dl.percent || 0}%`;
       button.disabled = exportQueueRunning || dl.status === 'working' || doneCount === proj.clips.length;
-      button.textContent = doneCount === proj.clips.length ? '✓ All Downloaded' : dl.status === 'working' ? 'Downloading…' : `⬇ Download Short ${idx + 1}`;
+      button.textContent = proj.videoMode === 'full' ? (dl.status === 'done' ? '✓ Full Video Downloaded' : dl.status === 'working' ? 'Rendering Full Video…' : '⬇ Download Full Video') : (doneCount === proj.clips.length ? '✓ All Downloaded' : dl.status === 'working' ? 'Downloading…' : `⬇ Download Short ${idx + 1}`);
       button.className = `px-3 py-1 rounded-md ${doneCount === proj.clips.length ? 'bg-emerald-500/20 text-emerald-300' : 'emerald-cyan-btn text-slate-950'} text-[10px] font-extrabold whitespace-nowrap cursor-pointer disabled:opacity-60`;
     }
 
@@ -3826,7 +3826,9 @@
       if (proj.isRealVideo) sourceVideo.src = proj.videoUrl;
 
       const estimatedDuration = proj.isRealVideo
-        ? Math.max(1, Math.min(state.clipLengthSec || 30, (previewVideo.duration || state.clipLengthSec) - Math.max(0, clip.startSec || 0)))
+        ? (proj.videoMode === 'full'
+          ? Math.max(1, (previewVideo.duration || Number(clip.endSec) || 1) - Math.max(0, clip.startSec || 0))
+          : Math.max(1, Math.min(state.clipLengthSec || 30, (previewVideo.duration || state.clipLengthSec) - Math.max(0, clip.startSec || 0))))
         : Math.max(1, state.clipLengthSec || 30);
       const workflow = ensureWorkflowState(proj);
       // Do not auto-mark Editing or B-Roll complete when export begins.
@@ -3835,7 +3837,7 @@
       workflow.progress.render = Math.max(0, Number(workflow.progress.render) || 0);
       updateWorkflowProgress();
       updateShortDownloadUI(idx, { status: 'working', phase: 'Preparing video…', percent: 0, elapsed: 0, duration: estimatedDuration });
-      showToast(`Preparing Short #${idx + 1} • ${quality}...`);
+      showToast(proj.videoMode === 'full' ? `Preparing complete Full Video • ${quality}...` : `Preparing Short #${idx + 1} • ${quality}...`);
 
       return await new Promise(async resolve => {
         let canvasStream = null;
@@ -3887,6 +3889,7 @@
             proj.clips.every((_, clipIndex) => shortDownloadState[clipIndex]?.status === 'done');
           workflow.render = allRendered;
           if (allRendered) workflow.progress.render = 100;
+          if (proj.videoMode === 'full' && success) workflow.progress.fullVideo = 100;
           workflow.rendering = false;
           workflow.renderError = !success;
           updateWorkflowProgress();
@@ -3913,7 +3916,9 @@
           const clipBounds = getSelectedClipBounds(clip);
           const sourceStartTime = proj.isRealVideo ? clipBounds.start : 0;
           const duration = proj.isRealVideo
-            ? Math.max(0.1, Math.min(clipBounds.duration, sourceVideo.duration - sourceStartTime))
+            ? (proj.videoMode === 'full'
+              ? Math.max(0.1, sourceVideo.duration - sourceStartTime)
+              : Math.max(0.1, Math.min(clipBounds.duration, sourceVideo.duration - sourceStartTime)))
             : Math.max(1, clipBounds.duration || state.clipLengthSec || 30);
           dlDuration = duration;
           updateShortDownloadUI(idx, { status: 'working', phase: 'Recording clip…', percent: 0, elapsed: 0, duration });
@@ -4173,7 +4178,11 @@
               const pct = Math.min(99, Math.floor((elapsed / duration) * 100));
               const renderPct = Math.min(99, Math.floor(((idx + pct / 100) / Math.max(1, proj.clips.length)) * 100));
               setWorkflowStageProgress(proj, 'render', renderPct);
-              updateShortDownloadUI(idx, { status: 'working', phase: 'Creating video file…', percent: pct, elapsed, duration });
+              if (proj.videoMode === 'full') {
+                proj.workflow.progress.fullVideo = pct;
+                updateWorkflowProgress();
+              }
+              updateShortDownloadUI(idx, { status: 'working', phase: proj.videoMode === 'full' ? 'Rendering complete video…' : 'Creating video file…', percent: pct, elapsed, duration });
             }
             const ended = proj.isRealVideo
               ? (sourceVideo.ended || sourceVideo.currentTime >= sourceEndTime - 0.04)
@@ -4192,7 +4201,7 @@
           recorder.start(500);
           if (proj.isRealVideo) await sourceVideo.play();
           for (const v of brollVideos) { try { await v.play(); } catch (_) {} }
-          showToast(proj.brollEnabled ? `Recording Short #${idx + 1} with optional B-Roll effect...` : `Recording Short #${idx + 1} with original audio...`);
+          showToast(proj.videoMode === 'full' ? 'Recording the complete Full Video with original audio and selected edits…' : (proj.brollEnabled ? `Recording Short #${idx + 1} with optional B-Roll effect...` : `Recording Short #${idx + 1} with original audio...`));
           if (proj.isRealVideo && typeof sourceVideo.requestVideoFrameCallback === 'function') {
             videoFrameCallbackId = sourceVideo.requestVideoFrameCallback(tick);
           } else {
