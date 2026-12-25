@@ -2171,6 +2171,7 @@
           videoEl.play().catch((err) => {
             console.warn('Video preview could not start:', err);
             state.isPlaying = false;
+            stopPlayerSeekFrameSync(videoEl);
             updatePlaybackIcons();
           });
         } else {
@@ -2248,6 +2249,7 @@
 
     let playerSeekFrameVideo = null;
     let playerSeekFrameId = null;
+    let playerSeekRafId = null;
 
     function syncPlayerSeekToVideoFrame(video, metadata) {
       if (!video) return;
@@ -2262,28 +2264,52 @@
     }
 
     function startPlayerSeekFrameSync(video) {
-      if (!video || typeof video.requestVideoFrameCallback !== 'function') return;
-      if (playerSeekFrameVideo === video && playerSeekFrameId !== null) return;
-      if (playerSeekFrameVideo && playerSeekFrameId !== null && playerSeekFrameVideo.cancelVideoFrameCallback) {
-        playerSeekFrameVideo.cancelVideoFrameCallback(playerSeekFrameId);
-      }
+      if (!video) return;
+      if (playerSeekFrameVideo === video && (playerSeekFrameId !== null || playerSeekRafId !== null)) return;
+      if (playerSeekFrameVideo) stopPlayerSeekFrameSync(playerSeekFrameVideo);
       playerSeekFrameVideo = video;
-      const tick = (now, metadata) => {
-        if (playerSeekFrameVideo !== video) return;
-        syncPlayerSeekToVideoFrame(video, metadata);
-        if (!video.paused && !video.ended) {
-          playerSeekFrameId = video.requestVideoFrameCallback(tick);
-        } else {
-          playerSeekFrameId = null;
-        }
-      };
-      playerSeekFrameId = video.requestVideoFrameCallback(tick);
+
+      // Use decoded-frame timestamps where supported; otherwise follow currentTime
+      // on every display frame so the seek bar never depends on a missing API.
+      if (typeof video.requestVideoFrameCallback === 'function') {
+        const tick = (now, metadata) => {
+          if (playerSeekFrameVideo !== video) return;
+          syncPlayerSeekToVideoFrame(video, metadata);
+          if (!video.paused && !video.ended) {
+            playerSeekFrameId = video.requestVideoFrameCallback(tick);
+          } else {
+            playerSeekFrameId = null;
+          }
+        };
+        playerSeekFrameId = video.requestVideoFrameCallback(tick);
+      } else {
+        const tick = () => {
+          if (playerSeekFrameVideo !== video) return;
+          syncPlayerSeekToVideoFrame(video);
+          if (!video.paused && !video.ended) playerSeekRafId = requestAnimationFrame(tick);
+          else playerSeekRafId = null;
+        };
+        playerSeekRafId = requestAnimationFrame(tick);
+      }
+      video.addEventListener('timeupdate', playerSeekTimeUpdate);
+      video.addEventListener('seeking', playerSeekTimeUpdate);
+      video.addEventListener('seeked', playerSeekTimeUpdate);
+    }
+
+    function playerSeekTimeUpdate(event) {
+      syncPlayerSeekToVideoFrame(event.currentTarget);
     }
 
     function stopPlayerSeekFrameSync(video) {
       if (playerSeekFrameVideo !== video) return;
       if (playerSeekFrameId !== null && video?.cancelVideoFrameCallback) video.cancelVideoFrameCallback(playerSeekFrameId);
+      if (playerSeekRafId !== null) cancelAnimationFrame(playerSeekRafId);
+      video.removeEventListener('timeupdate', playerSeekTimeUpdate);
+      video.removeEventListener('seeking', playerSeekTimeUpdate);
+      video.removeEventListener('seeked', playerSeekTimeUpdate);
       playerSeekFrameId = null;
+      playerSeekRafId = null;
+      playerSeekFrameVideo = null;
       syncPlayerSeekToVideoFrame(video);
     }
 
