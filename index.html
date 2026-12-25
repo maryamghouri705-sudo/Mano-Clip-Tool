@@ -1200,7 +1200,24 @@
         newProjectId = newProj.id;
         state.pendingUploadProgress = 85;
         renderProjectsGrid();
-        openStudioForProject(newProj.id, false);
+        // Try the normal Studio initializer first. If a secondary Studio
+        // widget throws, still open the uploaded video instead of discarding it.
+        try {
+          openStudioForProject(newProj.id, false);
+        } catch (studioError) {
+          console.error('Studio initializer fallback:', studioError);
+          state.activeProjectId = newProj.id;
+          document.getElementById('dashboardView')?.classList.add('hidden');
+          document.getElementById('studioView')?.classList.remove('hidden');
+          const fallbackPlayer = document.getElementById('realVideoElement');
+          if (fallbackPlayer) {
+            fallbackPlayer.pause();
+            fallbackPlayer.src = objectUrl;
+            fallbackPlayer.classList.remove('hidden');
+            fallbackPlayer.load();
+          }
+          document.getElementById('sampleStudioCanvas')?.classList.add('hidden');
+        }
         closeNewProjectModal();
         state.pendingUploadProgress = null;
         try { updateWorkflowProgress(); } catch (uiError) { console.warn('Upload progress display skipped:', uiError); }
