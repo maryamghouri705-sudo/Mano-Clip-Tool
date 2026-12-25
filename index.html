@@ -2011,7 +2011,7 @@
       if(overlay) {
         overlay.textContent=settings.overlayText;
         overlay.dir=settings.overlayLanguage==='ur'?'rtl':'ltr';
-        overlay.style.fontFamily=settings.overlayLanguage==='ur'?'"Noto Nastaliq Urdu","Noto Naskh Arabic",Arial:'Arial,sans-serif';
+        overlay.style.fontFamily=settings.overlayLanguage==='ur'?'"Noto Nastaliq Urdu", "Noto Naskh Arabic", Arial':'Arial, sans-serif';
         overlay.style.top=settings.overlayPosition==='top'?'8%':settings.overlayPosition==='middle'?'46%':'82%';
         overlay.classList.toggle('hidden',!settings.overlayText);
       }
