@@ -2294,7 +2294,11 @@
       if (proj?.externalEmbedUrl && !proj?.isRealVideo) return;
       if (proj.isRealVideo) {
         const videoEl = document.getElementById('realVideoElement');
-        if (videoEl.duration) videoEl.currentTime = pct * videoEl.duration;
+        if (videoEl.duration) {
+          videoEl.currentTime = pct * videoEl.duration;
+          // Reflect manual seeking immediately while paused; playback frames take over afterward.
+          syncPlayerSeekToVideoFrame(videoEl);
+        }
       } else {
         state.sampleClock = pct * state.clipLengthSec;
       }
@@ -2993,20 +2997,18 @@
 
           const originalVideo = document.getElementById('realVideoElement');
           const originalDuration = proj.isRealVideo && Number.isFinite(originalVideo?.duration) ? originalVideo.duration : maxSec;
-          const originalCurrent = proj.isRealVideo && Number.isFinite(originalVideo?.currentTime) ? originalVideo.currentTime : curSec;
-          const originalPct = originalDuration > 0 ? originalCurrent / originalDuration * 100 : 0;
-          const slider = document.getElementById('playerSeekSlider');
-          const readout = document.getElementById('timeReadout');
-          const originalSlider = document.getElementById('originalTimelineSlider');
-          const originalReadout = document.getElementById('originalTimelineReadout');
-          if (slider) {
-            slider.value = Math.max(0, Math.min(100, originalPct));
-            updatePlayerSeekVisual(originalPct);
+          // The real-video seek bar is owned only by requestVideoFrameCallback.
+          // Do not let this animation loop overwrite its frame-accurate position.
+          if (!proj.isRealVideo) {
+            const slider = document.getElementById('playerSeekSlider');
+            const readout = document.getElementById('timeReadout');
+            const samplePct = maxSec > 0 ? curSec / maxSec * 100 : 0;
+            if (slider) slider.value = Math.max(0, Math.min(100, samplePct));
+            updatePlayerSeekVisual(samplePct);
+            if (readout) readout.textContent = `${formatTime(curSec)} / ${formatTime(maxSec)}`;
+          } else if (originalDuration > 0) {
+            updateTimelineRuler(originalDuration);
           }
-          if (readout) readout.textContent = `${formatTime(originalCurrent)} / ${formatTime(originalDuration)}`;
-          if (originalSlider) originalSlider.value = Math.max(0, Math.min(100, originalPct));
-          if (originalReadout) originalReadout.textContent = `${formatTime(originalCurrent)} / ${formatTime(originalDuration)}`;
-          if (proj.isRealVideo && originalDuration > 0) updateTimelineRuler(originalDuration);
 
           const shortVideo = document.getElementById('selectedClipVideoElement');
           if (proj.isRealVideo && clip && shortVideo) {
