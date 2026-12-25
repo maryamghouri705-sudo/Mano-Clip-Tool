@@ -4166,11 +4166,8 @@
       updateWorkflowProgress();
       requestAnimationFrame(mainStudioLoop);
 
-      // Direct Studio URL: opens the Studio workspace without requiring the dashboard button.
-      if (new URLSearchParams(window.location.search).get('view') === 'studio') {
-        try { openStudioForProject(state.activeProjectId, false); }
-        catch (err) { console.error('Direct Studio open failed:', err); }
-      }
+      // Always start on the dashboard. The Studio opens only after the user
+      // chooses an existing project or uploads a new video.
     });
   </script>
 </body>
