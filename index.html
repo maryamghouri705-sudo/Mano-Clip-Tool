@@ -591,6 +591,7 @@
           </div>
           <div class="relative mx-auto rounded-xl overflow-hidden bg-black border-2 border-emerald-400/50 shadow-lg" style="display:block;flex:none;width:130px;min-width:130px;max-width:130px;height:231px;min-height:231px;max-height:231px;aspect-ratio:9/16;">
             <video id="selectedClipVideoElement" class="bg-black" style="position:absolute;inset:0;display:block;width:100%;height:100%;min-width:100%;min-height:100%;max-width:none;max-height:none;object-fit:cover;object-position:center;transform:none;" playsinline muted controls></video>
+            <div id="shortTextPreviewOverlay" class="hidden absolute left-[5%] w-[90%] z-10 rounded-md bg-black/65 px-2 py-1 text-center text-white text-[10px] font-bold pointer-events-none" style="top:82%;"></div>
             <div id="selectedClipVideoPlaceholder" class="absolute inset-0 flex items-center justify-center bg-[#080d1a] text-center p-4 text-[11px] text-slate-400 pointer-events-none">
               Run Start Clipping, then select a Short below. Only that cut will play here.
             </div>
@@ -681,6 +682,31 @@
               <input id="warmthEdit" type="range" min="0" max="40" value="0" step="1" oninput="document.getElementById('warmthEditValue').textContent=this.value+'%'" class="w-full accent-violet-400"/>
             </div>
             <button type="button" onclick="resetColorFinishing()" class="w-full rounded-lg border border-white/15 py-1.5 text-[10px] font-bold text-slate-200 hover:bg-white/5">Reset color adjustments</button>
+            <div class="border-t border-white/10 pt-2 space-y-2">
+              <div class="text-[10px] font-extrabold text-violet-200">OPTIONAL VIDEO EFFECTS</div>
+              <div class="grid grid-cols-3 gap-1.5 text-center">
+                <button type="button" data-video-effect="none" onclick="selectVideoEffect('none')" class="video-effect-option selected rounded-lg border border-violet-400/60 bg-violet-500/15 p-2 text-[10px]"><span class="block text-xl">🎬</span>Original</button>
+                <button type="button" data-video-effect="cinematic" onclick="selectVideoEffect('cinematic')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">🎞️</span>Cinematic</button>
+                <button type="button" data-video-effect="bw" onclick="selectVideoEffect('bw')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">⚫</span>B&W</button>
+                <button type="button" data-video-effect="vintage" onclick="selectVideoEffect('vintage')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">📽️</span>Vintage</button>
+                <button type="button" data-video-effect="vivid" onclick="selectVideoEffect('vivid')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">🌈</span>Vivid</button>
+                <button type="button" data-video-effect="soft" onclick="selectVideoEffect('soft')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">☁️</span>Soft</button>
+              </div>
+            </div>
+            <div class="border-t border-white/10 pt-2 space-y-2">
+              <div class="text-[10px] font-extrabold text-violet-200">SHORT TEXT OVERLAY</div>
+              <select id="overlayLanguage" onchange="updateEditingTextPreview()" class="w-full rounded-lg bg-slate-900 border border-white/15 p-2 text-[11px] text-white">
+                <option value="en">English</option><option value="ur">اردو (Urdu)</option>
+              </select>
+              <textarea id="overlayText" maxlength="180" rows="2" oninput="updateEditingTextPreview()" placeholder="Write text to show on your Short…" class="w-full rounded-lg bg-slate-900 border border-white/15 p-2 text-[11px] text-white placeholder-slate-500"></textarea>
+              <div class="grid grid-cols-2 gap-2">
+                <select id="overlayPosition" onchange="updateEditingTextPreview()" class="w-full rounded-lg bg-slate-900 border border-white/15 p-2 text-[10px] text-white">
+                  <option value="top">Top</option><option value="middle">Middle</option><option value="bottom" selected>Bottom</option>
+                </select>
+                <button type="button" onclick="clearEditingText()" class="rounded-lg border border-white/15 p-2 text-[10px] text-slate-200">Clear text</button>
+              </div>
+              <div class="text-[9px] text-slate-400">Text is added to the exported Short. Leave blank for no extra text.</div>
+            </div>
           </div>
         </div>
                 <!-- Workflow navigation moved to the right panel as requested. -->
@@ -1871,6 +1897,39 @@
       next.classList.toggle('opacity-40',next.disabled); next.classList.toggle('cursor-not-allowed',next.disabled);
     }
 
+    function selectVideoEffect(effect) {
+      document.querySelectorAll('[data-video-effect]').forEach(button => {
+        const active = button.dataset.videoEffect === effect;
+        button.classList.toggle('selected', active);
+        button.classList.toggle('border-violet-400/60', active);
+        button.classList.toggle('bg-violet-500/15', active);
+        button.classList.toggle('border-white/10', !active);
+      });
+      updateEditingTextPreview();
+    }
+
+    function updateEditingTextPreview() {
+      const preview = document.getElementById('selectedClipVideoElement');
+      const effect = document.querySelector('[data-video-effect].selected')?.dataset.videoEffect || 'none';
+      const filters = { none:'', cinematic:'contrast(1.12) saturate(1.08)', bw:'grayscale(1)', vintage:'sepia(.38) saturate(.82) contrast(1.04)', vivid:'saturate(1.32) contrast(1.08)', soft:'saturate(.88) brightness(1.04)' };
+      if (preview) preview.style.filter = filters[effect] || '';
+      const overlay = document.getElementById('shortTextPreviewOverlay');
+      const text = (document.getElementById('overlayText')?.value || '').trim();
+      if (overlay) {
+        overlay.textContent = text;
+        overlay.dir = document.getElementById('overlayLanguage')?.value === 'ur' ? 'rtl' : 'ltr';
+        overlay.style.fontFamily = overlay.dir === 'rtl' ? '"Noto Nastaliq Urdu", "Noto Naskh Arabic", Arial' : 'Arial, sans-serif';
+        overlay.style.top = (document.getElementById('overlayPosition')?.value || 'bottom') === 'top' ? '8%' : (document.getElementById('overlayPosition')?.value || 'bottom') === 'middle' ? '46%' : '82%';
+        overlay.classList.toggle('hidden', !text);
+      }
+    }
+
+    function clearEditingText() {
+      const input = document.getElementById('overlayText');
+      if (input) input.value = '';
+      updateEditingTextPreview();
+    }
+
     function resetColorFinishing() {
       const defaults = { brightnessEdit:100, contrastEdit:100, saturationEdit:100, warmthEdit:0 };
       Object.entries(defaults).forEach(([id,value]) => {
@@ -1878,6 +1937,7 @@
         if(input) input.value=value;
         if(label) label.textContent=value+'%';
       });
+      selectVideoEffect('none');
       showToast('Color adjustments reset to original.');
     }
 
@@ -1910,7 +1970,11 @@
       const warmth = Math.max(0, Math.min(40, Number(document.getElementById('warmthEdit')?.value || 0)));
       showEditingProgress(45, 'Applying frame, crop, subject framing and color finishing…');
       await waitForVisibleProgress();
-      proj.editSettings = { ratio, subject, quality, zoom, brightness, contrast, saturation, warmth, appliedAt: Date.now() };
+      const effect = document.querySelector('[data-video-effect].selected')?.dataset.videoEffect || 'none';
+      const overlayText = (document.getElementById('overlayText')?.value || '').trim().slice(0,180);
+      const overlayLanguage = document.getElementById('overlayLanguage')?.value || 'en';
+      const overlayPosition = document.getElementById('overlayPosition')?.value || 'bottom';
+      proj.editSettings = { ratio, subject, quality, zoom, brightness, contrast, saturation, warmth, effect, overlayText, overlayLanguage, overlayPosition, appliedAt: Date.now() };
       showEditingProgress(75, 'Saving color correction and final export settings…');
       await waitForVisibleProgress();
       const hasCaptions = proj.clips.some(clip => Array.isArray(clip.lines) && clip.lines.length);
@@ -3522,8 +3586,16 @@
               const contrast = Math.max(70, Math.min(140, Number(finish.contrast ?? 100)));
               const saturation = Math.max(0, Math.min(150, Number(finish.saturation ?? 100)));
               const warmth = Math.max(0, Math.min(40, Number(finish.warmth ?? 0)));
+              const effectFilters = {
+                none: '',
+                cinematic: ' contrast(1.12) saturate(1.08)',
+                bw: ' grayscale(1)',
+                vintage: ' sepia(.38) saturate(.82) contrast(1.04)',
+                vivid: ' saturate(1.32) contrast(1.08)',
+                soft: ' saturate(.88) brightness(1.04)'
+              };
               ctx.save();
-              ctx.filter = 'brightness(' + brightness + '%) contrast(' + contrast + '%) saturate(' + saturation + '%) sepia(' + warmth + '%)';
+              ctx.filter = 'brightness(' + brightness + '%) contrast(' + contrast + '%) saturate(' + saturation + '%) sepia(' + warmth + '%)' + (effectFilters[finish.effect] || '');
               ctx.drawImage(source, sx, sy, cw, ch, 0, 0, width, height);
               ctx.restore();
             } else if (!proj.isRealVideo) {
@@ -3549,6 +3621,34 @@
               ctx.font = `900 ${Math.round(width * 0.045)}px Montserrat, sans-serif`;
               ctx.fillText(line, width / 2, height * 0.845, width * 0.84);
               ctx.textAlign = 'left';
+            }
+            const customText = String(proj.editSettings?.overlayText || '').trim();
+            if (customText) {
+              const position = proj.editSettings?.overlayPosition || 'bottom';
+              const y = position === 'top' ? height * 0.16 : position === 'middle' ? height * 0.51 : height * 0.88;
+              const isUrdu = proj.editSettings?.overlayLanguage === 'ur';
+              const fontSize = Math.round(width * (isUrdu ? 0.052 : 0.048));
+              ctx.save();
+              ctx.direction = isUrdu ? 'rtl' : 'ltr';
+              ctx.textAlign = 'center';
+              ctx.font = 'bold ' + fontSize + 'px ' + (isUrdu ? '"Noto Nastaliq Urdu", "Noto Naskh Arabic", Arial' : 'Arial, sans-serif');
+              const maxWidth = width * 0.88;
+              const words = customText.split(/\\s+/);
+              const rows = []; let row = '';
+              for (const word of words) {
+                const candidate = row ? row + ' ' + word : word;
+                if (row && ctx.measureText(candidate).width > maxWidth) { rows.push(row); row = word; }
+                else row = candidate;
+              }
+              if (row) rows.push(row);
+              const lineHeight = fontSize * 1.35;
+              const blockHeight = rows.length * lineHeight + fontSize * 0.55;
+              const top = y - blockHeight / 2;
+              ctx.fillStyle = 'rgba(0,0,0,.62)';
+              ctx.fillRect(width * 0.045, top, width * 0.91, blockHeight);
+              ctx.fillStyle = '#ffffff';
+              rows.forEach((rowText, rowIndex) => ctx.fillText(rowText, width / 2, top + fontSize * 0.85 + rowIndex * lineHeight, maxWidth));
+              ctx.restore();
             }
           };
 
