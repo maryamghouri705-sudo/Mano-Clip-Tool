@@ -2694,10 +2694,14 @@
     async function startViralClippingEngine() {
       const proj=getActiveProject(); if(!proj) return;
       const previewCheck = document.getElementById('realVideoElement');
+      // Stop the original preview automatically before starting analysis.
+      // Do not block clipping just because the preview is currently playing.
       if (previewCheck && !previewCheck.paused) {
-        showToast('Please pause the video preview first, then press Start Clipping.');
-        return;
+        previewCheck.pause();
+        if (typeof stopPlayerSeekFrameSync === 'function') stopPlayerSeekFrameSync(previewCheck);
       }
+      state.isPlaying = false;
+      updatePlaybackIcons();
       audioEngine.unlock();
       audioEngine.stopAll();
       const overlay=document.getElementById('clippingLoaderOverlay');
