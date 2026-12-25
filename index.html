@@ -676,6 +676,22 @@
               <button type="button" data-video-effect="vintage" data-full-effect="vintage" onclick="selectSharedVideoEffect('vintage')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">📽️</span>Vintage</button>
               <button type="button" data-video-effect="vivid" data-full-effect="vivid" onclick="selectSharedVideoEffect('vivid')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">🌈</span>Vivid</button>
               <button type="button" data-video-effect="soft" data-full-effect="soft" onclick="selectSharedVideoEffect('soft')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">☁️</span>Soft</button>
+              <button type="button" data-video-effect="warm" data-full-effect="warm" onclick="selectSharedVideoEffect('warm')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">🌅</span>Warm</button>
+              <button type="button" data-video-effect="cool" data-full-effect="cool" onclick="selectSharedVideoEffect('cool')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">❄️</span>Cool</button>
+              <button type="button" data-video-effect="dramatic" data-full-effect="dramatic" onclick="selectSharedVideoEffect('dramatic')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">🎭</span>Dramatic</button>
+              <button type="button" data-video-effect="glow" data-full-effect="glow" onclick="selectSharedVideoEffect('glow')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">✨</span>Glow</button>
+              <button type="button" data-video-effect="fade" data-full-effect="fade" onclick="selectSharedVideoEffect('fade')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">🌫️</span>Fade</button>
+              <button type="button" data-video-effect="teal" data-full-effect="teal" onclick="selectSharedVideoEffect('teal')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">🌊</span>Teal</button>
+              <button type="button" data-video-effect="dreamy" data-full-effect="dreamy" onclick="selectSharedVideoEffect('dreamy')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">💫</span>Dreamy</button>
+            </div>
+            <div class="border-t border-cyan-400/15 pt-2 space-y-2">
+              <div class="flex items-center justify-between"><span class="text-[10px] font-extrabold text-cyan-200">SELECTED EFFECT SETTINGS</span><button type="button" onclick="resetEffectTuning()" class="text-[9px] text-cyan-300 underline">Reset effect</button></div>
+              <div class="space-y-1"><div class="flex justify-between text-[10px] text-slate-300"><label for="effectStrength">Effect strength</label><span id="effectStrengthValue">100%</span></div><input id="effectStrength" type="range" min="0" max="200" value="100" step="1" oninput="updateEffectTuning()" class="w-full accent-cyan-400"/></div>
+              <div class="space-y-1"><div class="flex justify-between text-[10px] text-slate-300"><label for="effectLight">Effect light</label><span id="effectLightValue">100%</span></div><input id="effectLight" type="range" min="50" max="150" value="100" step="1" oninput="updateEffectTuning()" class="w-full accent-cyan-400"/></div>
+              <div class="space-y-1"><div class="flex justify-between text-[10px] text-slate-300"><label for="effectContrast">Effect contrast</label><span id="effectContrastValue">100%</span></div><input id="effectContrast" type="range" min="50" max="160" value="100" step="1" oninput="updateEffectTuning()" class="w-full accent-cyan-400"/></div>
+              <div class="space-y-1"><div class="flex justify-between text-[10px] text-slate-300"><label for="effectColor">Effect color</label><span id="effectColorValue">100%</span></div><input id="effectColor" type="range" min="0" max="200" value="100" step="1" oninput="updateEffectTuning()" class="w-full accent-cyan-400"/></div>
+              <div class="space-y-1"><div class="flex justify-between text-[10px] text-slate-300"><label for="effectWarmth">Effect warmth</label><span id="effectWarmthValue">0%</span></div><input id="effectWarmth" type="range" min="0" max="100" value="0" step="1" oninput="updateEffectTuning()" class="w-full accent-cyan-400"/></div>
+              <p class="text-[9px] text-slate-500">These controls tune the selected effect only. Preview updates immediately.</p>
             </div>
           </div>
         </div>
@@ -2024,6 +2040,27 @@
       selectFullVideoEffect(effect);
     }
 
+    function updateEffectTuning() {
+      updateEditingTextPreview();
+      const p=getActiveProject();
+      if(p) p.effectTuning={
+        strength:Number(document.getElementById('effectStrength')?.value ?? 100),
+        light:Number(document.getElementById('effectLight')?.value ?? 100),
+        contrast:Number(document.getElementById('effectContrast')?.value ?? 100),
+        color:Number(document.getElementById('effectColor')?.value ?? 100),
+        warmth:Number(document.getElementById('effectWarmth')?.value ?? 0)
+      };
+    }
+
+    function resetEffectTuning() {
+      const defaults={effectStrength:100,effectLight:100,effectContrast:100,effectColor:100,effectWarmth:0};
+      Object.entries(defaults).forEach(([id,value])=>{
+        const el=document.getElementById(id); if(el) el.value=value;
+      });
+      updateEffectTuning();
+      showToast('Selected effect settings reset.');
+    }
+
     function selectVideoEffect(effect) {
       document.querySelectorAll('[data-video-effect]').forEach(button => {
         const active = button.dataset.videoEffect === effect;
@@ -2038,8 +2075,31 @@
     function updateEditingTextPreview() {
       const preview = document.getElementById('selectedClipVideoElement');
       const effect = document.querySelector('[data-video-effect].selected')?.dataset.videoEffect || 'none';
-      const filters = { none:'', cinematic:'contrast(1.12) saturate(1.08)', bw:'grayscale(1)', vintage:'sepia(.38) saturate(.82) contrast(1.04)', vivid:'saturate(1.32) contrast(1.08)', soft:'saturate(.88) brightness(1.04)' };
-      if (preview) preview.style.filter = filters[effect] || '';
+      const strength = Math.max(0, Math.min(2, Number(document.getElementById('effectStrength')?.value ?? 100) / 100));
+      const light = Number(document.getElementById('effectLight')?.value ?? 100);
+      const detail = Number(document.getElementById('effectContrast')?.value ?? 100);
+      const color = Number(document.getElementById('effectColor')?.value ?? 100);
+      const warmth = Number(document.getElementById('effectWarmth')?.value ?? 0);
+      const base = {
+        none:'', cinematic:'contrast('+(1 + .12*strength)+') saturate('+(1 + .08*strength)+')',
+        bw:'grayscale('+strength+')', vintage:'sepia('+(.38*strength)+') saturate('+(1-(.18*strength))+') contrast('+(1+.04*strength)+')',
+        vivid:'saturate('+(1+.32*strength)+') contrast('+(1+.08*strength)+')', soft:'saturate('+(1-(.12*strength))+') brightness('+(1+.04*strength)+')',
+        warm:'sepia('+(Math.min(.8,.22*strength))+') saturate('+(1+.12*strength)+')',
+        cool:'hue-rotate('+(12*strength)+'deg) saturate('+(1+.12*strength)+')',
+        dramatic:'contrast('+(1+.32*strength)+') saturate('+(1+.18*strength)+')',
+        glow:'brightness('+(1+.12*strength)+') saturate('+(1+.16*strength)+')',
+        fade:'contrast('+(1-.18*strength)+') saturate('+(1-.22*strength)+') brightness('+(1+.08*strength)+')',
+        teal:'hue-rotate('+( -18*strength)+'deg) saturate('+(1+.2*strength)+')',
+        dreamy:'blur('+(1.2*strength)+'px) brightness('+(1+.1*strength)+') saturate('+(1+.08*strength)+')'
+      }[effect] || '';
+      ['effectStrength','effectLight','effectContrast','effectColor','effectWarmth'].forEach(id => {
+        const el=document.getElementById(id), label=document.getElementById(id+'Value');
+        if(el && label) label.textContent=el.value+'%';
+      });
+      const tuning = ' brightness('+light+'%) contrast('+detail+'%) saturate('+color+'%) sepia('+warmth+'%)';
+      if (preview) preview.style.filter = base + tuning;
+      const fullPreview = document.getElementById('realVideoElement');
+      if (fullPreview) fullPreview.style.filter = base + tuning;
       const overlay = document.getElementById('shortTextPreviewOverlay');
       const text = (document.getElementById('overlayText')?.value || '').trim();
       if (overlay) {
@@ -2101,7 +2161,14 @@
       const overlayText = (document.getElementById('overlayText')?.value || '').trim().slice(0,180);
       const overlayLanguage = document.getElementById('overlayLanguage')?.value || 'en';
       const overlayPosition = document.getElementById('overlayPosition')?.value || 'bottom';
-      proj.editSettings = { ratio, subject, quality, zoom, brightness, contrast, saturation, warmth, effect, overlayText, overlayLanguage, overlayPosition, appliedAt: Date.now() };
+      const effectTuning = {
+        strength:Number(document.getElementById('effectStrength')?.value ?? 100),
+        light:Number(document.getElementById('effectLight')?.value ?? 100),
+        contrast:Number(document.getElementById('effectContrast')?.value ?? 100),
+        color:Number(document.getElementById('effectColor')?.value ?? 100),
+        warmth:Number(document.getElementById('effectWarmth')?.value ?? 0)
+      };
+      proj.editSettings = { ratio, subject, quality, zoom, brightness, contrast, saturation, warmth, effect, effectTuning, overlayText, overlayLanguage, overlayPosition, appliedAt: Date.now() };
       showEditingProgress(75, 'Saving color correction and final export settings…');
       await waitForVisibleProgress();
       const hasCaptions = proj.clips.some(clip => Array.isArray(clip.lines) && clip.lines.length);
@@ -3719,16 +3786,23 @@
               const contrast = Math.max(70, Math.min(140, Number(finish.contrast ?? 100)));
               const saturation = Math.max(0, Math.min(150, Number(finish.saturation ?? 100)));
               const warmth = Math.max(0, Math.min(40, Number(finish.warmth ?? 0)));
-              const effectFilters = {
-                none: '',
-                cinematic: ' contrast(1.12) saturate(1.08)',
-                bw: ' grayscale(1)',
-                vintage: ' sepia(.38) saturate(.82) contrast(1.04)',
-                vivid: ' saturate(1.32) contrast(1.08)',
-                soft: ' saturate(.88) brightness(1.04)'
+              const tuning=finish.effectTuning || {};
+              const strength=Math.max(0,Math.min(2,Number(tuning.strength ?? 100)/100));
+              const effectFilters={
+                none:'',cinematic:' contrast('+(1+.12*strength)+') saturate('+(1+.08*strength)+')',
+                bw:' grayscale('+strength+')',vintage:' sepia('+(Math.min(.8,.38*strength))+') saturate('+(1-.18*strength)+') contrast('+(1+.04*strength)+')',
+                vivid:' saturate('+(1+.32*strength)+') contrast('+(1+.08*strength)+')',soft:' saturate('+(1-.12*strength)+') brightness('+(1+.04*strength)+')',
+                warm:' sepia('+(Math.min(.8,.22*strength))+') saturate('+(1+.12*strength)+')',
+                cool:' hue-rotate('+(12*strength)+'deg) saturate('+(1+.12*strength)+')',
+                dramatic:' contrast('+(1+.32*strength)+') saturate('+(1+.18*strength)+')',
+                glow:' brightness('+(1+.12*strength)+') saturate('+(1+.16*strength)+')',
+                fade:' contrast('+(1-.18*strength)+') saturate('+(1-.22*strength)+') brightness('+(1+.08*strength)+')',
+                teal:' hue-rotate('+(-18*strength)+'deg) saturate('+(1+.2*strength)+')',
+                dreamy:' blur('+(1.2*strength)+'px) brightness('+(1+.1*strength)+') saturate('+(1+.08*strength)+')'
               };
+              const tuned=tuning;
               ctx.save();
-              ctx.filter = 'brightness(' + brightness + '%) contrast(' + contrast + '%) saturate(' + saturation + '%) sepia(' + warmth + '%)' + (effectFilters[finish.effect] || '');
+              ctx.filter = 'brightness(' + brightness + '%) contrast(' + contrast + '%) saturate(' + saturation + '%) sepia(' + warmth + '%) brightness('+(tuned.light ?? 100)+'%) contrast('+(tuned.contrast ?? 100)+'%) saturate('+(tuned.color ?? 100)+'%) sepia('+(tuned.warmth ?? 0)+'%)' + (effectFilters[finish.effect] || '');
               ctx.drawImage(source, sx, sy, cw, ch, 0, 0, width, height);
               ctx.restore();
             } else if (!proj.isRealVideo) {
