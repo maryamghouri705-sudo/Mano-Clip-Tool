@@ -1158,7 +1158,7 @@
       let objectUrl = null;
       let projectAdded = false;
       let newProjectId = null;
-      const supportedExtension = /\\.(mp4|m4v|mov|webm|ogv|ogg)$/i.test(file.name || '');
+      const supportedExtension = /\.(mp4|m4v|mov|webm|ogv|ogg)$/i.test(file.name || '');
       if (!(file.type || '').startsWith('video/') && !supportedExtension) {
         showToast('Please choose a supported video file (MP4, MOV or WebM).', 9000);
         if (input) input.value = '';
@@ -1181,7 +1181,7 @@
         showToast('Video selected. Preparing your Studio project…');
 
         const nextCode = String(state.projects.length + 1).padStart(3, '0');
-        const cleanTitle = file.name.replace(/\\.[^/.]+$/, '');
+        const cleanTitle = file.name.replace(/\.[^/.]+$/, '');
         const newProj = {
           id: 'proj-' + Date.now(), code: nextCode, title: nextCode,
           subtitle: cleanTitle, duration: 'Loading…', aspect: '9:16',
