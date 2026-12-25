@@ -3881,19 +3881,22 @@
       }
     }
 
-    // Capture file-picker changes at document level so both upload controls
-    // are handled even if a browser recreates or replaces an input element.
+    // Bind directly to the two real file inputs. This avoids relying on a
+    // document-level delegated change event for the browser file picker.
     function bindVideoUploadInputs() {
-      if (document.documentElement.dataset.videoUploadDelegated === '1') return;
-      document.documentElement.dataset.videoUploadDelegated = '1';
-      document.addEventListener('change', (event) => {
-        const target = event.target;
-        if (!target || !['newProjectVideoPicker', 'videoUploadInput'].includes(target.id)) return;
-        handleRealVideoUpload(event);
-      }, true);
+      ['newProjectVideoPicker', 'videoUploadInput'].forEach((inputId) => {
+        const input = document.getElementById(inputId);
+        if (!input || input.dataset.videoUploadBound === '1') return;
+        input.dataset.videoUploadBound = '1';
+        input.addEventListener('change', handleRealVideoUpload);
+      });
       const status = document.getElementById('newProjectUploadStatus');
       if (status) status.textContent = 'Picker ready — waiting for video selection…';
     }
+
+    // The modal and both file inputs are already parsed above this script.
+    // Bind immediately; the DOMContentLoaded call below remains a safe no-op repeat.
+    bindVideoUploadInputs();
 
     // Initialize on load
     window.addEventListener('DOMContentLoaded', () => {
