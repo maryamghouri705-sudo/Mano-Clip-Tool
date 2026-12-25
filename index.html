@@ -2233,6 +2233,7 @@
         overlay.style.top = (document.getElementById('overlayPosition')?.value || 'bottom') === 'top' ? '8%' : (document.getElementById('overlayPosition')?.value || 'bottom') === 'middle' ? '46%' : '82%';
         overlay.classList.toggle('hidden', !text);
       }
+      saveEditingAutosave();
     }
 
     function clearEditingText() {
