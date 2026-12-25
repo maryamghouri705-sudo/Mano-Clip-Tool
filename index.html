@@ -661,33 +661,22 @@
 
       <!-- RIGHT COLUMN: Clip & Framing + Extracted Viral Shorts List -->
       <section class="lg:col-span-2 sapphire-card rounded-lg p-1.5 flex flex-col gap-1 h-auto lg:h-full max-h-none lg:max-h-full min-h-0 overflow-visible lg:overflow-hidden">
-        <!-- Independent full-video editing controls. These never write to Short settings. -->
+        <!-- Shared in-app Effects Gallery replaces the duplicate full-video panel. -->
         <div class="shrink-0 max-h-[48%] overflow-y-auto">
           <div class="rounded-xl border border-cyan-400/25 bg-[#080d1a] p-3 space-y-2">
-            <h3 class="text-xs font-extrabold text-cyan-200">FULL VIDEO · SEPARATE EDITING</h3>
-            <p class="text-[10px] text-slate-400">These settings affect only the full-video player. Short settings stay separate.</p>
-            <div class="grid grid-cols-2 gap-2">
-              <label class="text-[10px] text-slate-300">Brightness <span id="fullBrightnessValue">100%</span><input id="fullBrightness" type="range" min="70" max="130" value="100" oninput="updateFullVideoEditing()" class="w-full accent-cyan-400"/></label>
-              <label class="text-[10px] text-slate-300">Contrast <span id="fullContrastValue">100%</span><input id="fullContrast" type="range" min="70" max="140" value="100" oninput="updateFullVideoEditing()" class="w-full accent-cyan-400"/></label>
-              <label class="text-[10px] text-slate-300">Saturation <span id="fullSaturationValue">100%</span><input id="fullSaturation" type="range" min="0" max="150" value="100" oninput="updateFullVideoEditing()" class="w-full accent-cyan-400"/></label>
-              <label class="text-[10px] text-slate-300">Warmth <span id="fullWarmthValue">0%</span><input id="fullWarmth" type="range" min="0" max="40" value="0" oninput="updateFullVideoEditing()" class="w-full accent-cyan-400"/></label>
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-xs font-extrabold text-cyan-200">✨ EFFECTS GALLERY</h3>
+              <span class="text-[9px] font-bold text-emerald-300">FREE · BUILT-IN</span>
             </div>
-            <div class="text-[10px] font-bold text-cyan-200">FULL VIDEO EFFECTS</div>
-            <div class="grid grid-cols-3 gap-1 text-center">
-              <button type="button" data-full-effect="none" onclick="selectFullVideoEffect('none')" class="rounded-lg border border-cyan-400/60 bg-cyan-500/15 p-1.5 text-[10px]">🎬 Original</button>
-              <button type="button" data-full-effect="cinematic" onclick="selectFullVideoEffect('cinematic')" class="rounded-lg border border-white/10 p-1.5 text-[10px]">🎞️ Cinematic</button>
-              <button type="button" data-full-effect="bw" onclick="selectFullVideoEffect('bw')" class="rounded-lg border border-white/10 p-1.5 text-[10px]">⚫ B&W</button>
-              <button type="button" data-full-effect="vintage" onclick="selectFullVideoEffect('vintage')" class="rounded-lg border border-white/10 p-1.5 text-[10px]">📽️ Vintage</button>
-              <button type="button" data-full-effect="vivid" onclick="selectFullVideoEffect('vivid')" class="rounded-lg border border-white/10 p-1.5 text-[10px]">🌈 Vivid</button>
-              <button type="button" data-full-effect="soft" onclick="selectFullVideoEffect('soft')" class="rounded-lg border border-white/10 p-1.5 text-[10px]">☁️ Soft</button>
+            <p class="text-[10px] text-slate-400">One shared gallery for the video preview and Shorts. Choose an effect to preview it.</p>
+            <div class="grid grid-cols-3 gap-1.5 text-center">
+              <button type="button" data-video-effect="none" data-full-effect="none" onclick="selectSharedVideoEffect('none')" class="video-effect-option rounded-lg border border-cyan-400/60 bg-cyan-500/15 p-2 text-[10px]"><span class="block text-xl">🎬</span>Original</button>
+              <button type="button" data-video-effect="cinematic" data-full-effect="cinematic" onclick="selectSharedVideoEffect('cinematic')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">🎞️</span>Cinematic</button>
+              <button type="button" data-video-effect="bw" data-full-effect="bw" onclick="selectSharedVideoEffect('bw')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">⚫</span>B&W</button>
+              <button type="button" data-video-effect="vintage" data-full-effect="vintage" onclick="selectSharedVideoEffect('vintage')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">📽️</span>Vintage</button>
+              <button type="button" data-video-effect="vivid" data-full-effect="vivid" onclick="selectSharedVideoEffect('vivid')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">🌈</span>Vivid</button>
+              <button type="button" data-video-effect="soft" data-full-effect="soft" onclick="selectSharedVideoEffect('soft')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">☁️</span>Soft</button>
             </div>
-            <div class="border-t border-white/10 pt-2 space-y-1">
-              <div class="text-[10px] font-bold text-cyan-200">FULL VIDEO TEXT</div>
-              <select id="fullOverlayLanguage" onchange="updateFullVideoEditing()" class="w-full rounded-lg bg-slate-900 border border-white/15 p-2 text-[10px] text-white"><option value="en">English</option><option value="ur">اردو (Urdu)</option></select>
-              <textarea id="fullOverlayText" rows="2" maxlength="180" oninput="updateFullVideoEditing()" placeholder="Full video پر اپنا ٹیکسٹ لکھیں…" class="w-full rounded-lg bg-slate-900 border border-white/15 p-2 text-[11px] text-white"></textarea>
-              <select id="fullOverlayPosition" onchange="updateFullVideoEditing()" class="w-full rounded-lg bg-slate-900 border border-white/15 p-2 text-[10px] text-white"><option value="top">Top</option><option value="middle">Middle</option><option value="bottom" selected>Bottom</option></select>
-            </div>
-            <button type="button" onclick="resetFullVideoEditing()" class="w-full rounded-lg border border-cyan-400/30 py-1.5 text-[10px] font-bold text-cyan-100">Reset full-video settings</button>
           </div>
         </div>
         <!-- Color finishing controls placed at the top of the RIGHT sidebar. -->
@@ -712,17 +701,6 @@
               <input id="warmthEdit" type="range" min="0" max="40" value="0" step="1" oninput="document.getElementById('warmthEditValue').textContent=this.value+'%'" class="w-full accent-violet-400"/>
             </div>
             <button type="button" onclick="resetColorFinishing()" class="w-full rounded-lg border border-white/15 py-1.5 text-[10px] font-bold text-slate-200 hover:bg-white/5">Reset color adjustments</button>
-            <div class="border-t border-white/10 pt-2 space-y-2">
-              <div class="text-[10px] font-extrabold text-violet-200">OPTIONAL VIDEO EFFECTS</div>
-              <div class="grid grid-cols-3 gap-1.5 text-center">
-                <button type="button" data-video-effect="none" onclick="selectVideoEffect('none')" class="video-effect-option selected rounded-lg border border-violet-400/60 bg-violet-500/15 p-2 text-[10px]"><span class="block text-xl">🎬</span>Original</button>
-                <button type="button" data-video-effect="cinematic" onclick="selectVideoEffect('cinematic')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">🎞️</span>Cinematic</button>
-                <button type="button" data-video-effect="bw" onclick="selectVideoEffect('bw')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">⚫</span>B&W</button>
-                <button type="button" data-video-effect="vintage" onclick="selectVideoEffect('vintage')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">📽️</span>Vintage</button>
-                <button type="button" data-video-effect="vivid" onclick="selectVideoEffect('vivid')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">🌈</span>Vivid</button>
-                <button type="button" data-video-effect="soft" onclick="selectVideoEffect('soft')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">☁️</span>Soft</button>
-              </div>
-            </div>
             <div class="border-t border-white/10 pt-2 space-y-2">
               <div class="text-[10px] font-extrabold text-violet-200">SHORT TEXT OVERLAY</div>
               <select id="overlayLanguage" onchange="updateEditingTextPreview()" class="w-full rounded-lg bg-slate-900 border border-white/15 p-2 text-[11px] text-white">
@@ -2038,6 +2016,12 @@
       const pos=document.getElementById('fullOverlayPosition'); if(pos)pos.value='bottom';
       selectFullVideoEffect('none');
       updateFullVideoEditing();
+    }
+
+    function selectSharedVideoEffect(effect) {
+      // A single gallery selection updates both existing effect preview pipelines.
+      selectVideoEffect(effect);
+      selectFullVideoEffect(effect);
     }
 
     function selectVideoEffect(effect) {
