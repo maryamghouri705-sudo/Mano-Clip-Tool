@@ -2099,6 +2099,12 @@
 
     function updateFullVideoEditing() {
       const p = getActiveProject();
+      if (p?.videoMode === 'full') {
+        const shared=p.editSettings||{};
+        p.fullVideoEditSettings={...(p.fullVideoEditSettings||{}),brightness:Number(document.getElementById('brightnessEdit')?.value??shared.brightness??100),contrast:Number(document.getElementById('contrastEdit')?.value??shared.contrast??100),saturation:Number(document.getElementById('saturationEdit')?.value??shared.saturation??100),warmth:Number(document.getElementById('warmthEdit')?.value??shared.warmth??0),effects:getSelectedVideoEffects(),effect:getSelectedVideoEffects().at(-1)||'none',overlayText:(document.getElementById('overlayText')?.value||'').trim().slice(0,180),overlayLanguage:document.getElementById('overlayLanguage')?.value||'en',overlayPosition:document.getElementById('overlayPosition')?.value||'bottom'};
+        updateEditingTextPreview();
+        return;
+      }
       const read = (id, fallback) => Number(document.getElementById(id)?.value ?? fallback);
       const settings = {
         brightness:read('fullBrightness',100), contrast:read('fullContrast',100),
