@@ -1156,66 +1156,35 @@
       if (!file) return;
 
       let objectUrl = null;
-      let probe = null;
       let projectAdded = false;
       let newProjectId = null;
-      state.pendingUploadProgress = 10;
-      try { updateWorkflowProgress(); } catch (uiError) { console.warn('Upload progress display skipped:', uiError); }
-
-      // Clear the picker immediately so selecting the same file again also works.
-      if (input) input.value = '';
-      const supportedExtension = /\.(mp4|m4v|mov|webm|ogv|ogg)$/i.test(file.name || '');
+      const supportedExtension = /\\.(mp4|m4v|mov|webm|ogv|ogg)$/i.test(file.name || '');
       if (!(file.type || '').startsWith('video/') && !supportedExtension) {
-        state.pendingUploadProgress = null;
         showToast('Please choose a supported video file (MP4, MOV or WebM).', 9000);
+        if (input) input.value = '';
         return;
       }
       if (!file.size) {
-        state.pendingUploadProgress = null;
         showToast('This video file is empty. Please choose another file.', 9000);
+        if (input) input.value = '';
         return;
       }
 
       try {
-        // Audio unlocking is optional for file validation; it must never stop the upload.
-        try { audioEngine.unlock(); } catch (audioError) { console.warn('Audio unlock deferred until Studio:', audioError); }
+        // Keep the File reference before clearing the picker so the same file
+        // can be selected again after a failed attempt.
+        if (input) input.value = '';
+        state.pendingUploadProgress = 15;
+        try { updateWorkflowProgress(); } catch (uiError) { console.warn('Upload progress display skipped:', uiError); }
 
         objectUrl = URL.createObjectURL(file);
-        probe = document.createElement('video');
-        probe.preload = 'metadata';
-        probe.muted = true;
-        probe.playsInline = true;
-        probe.src = objectUrl;
+        showToast('Video selected. Preparing your Studio project…');
 
-        showToast('Checking uploaded video…');
-        await new Promise((resolve, reject) => {
-          let settled = false;
-          const finish = (error) => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(timer);
-            probe.onloadedmetadata = null;
-            probe.onerror = null;
-            if (error) reject(error); else resolve();
-          };
-          const timer = setTimeout(() => finish(new Error('Video check timed out. Try a smaller MP4 or WebM file.')), 30000);
-          probe.onloadedmetadata = () => {
-            state.pendingUploadProgress = 85;
-            try { updateWorkflowProgress(); } catch (uiError) { console.warn('Upload progress display skipped:', uiError); }
-            if (!Number.isFinite(probe.duration) || probe.duration <= 0 || !probe.videoWidth || !probe.videoHeight) {
-              finish(new Error('The selected file does not contain a readable video track.'));
-            } else finish();
-          };
-          probe.onerror = () => finish(new Error('This video format or codec could not be opened in your browser. Try MP4 (H.264).'));
-          probe.load();
-        });
-
-        showToast('Video checked. Opening Studio…');
         const nextCode = String(state.projects.length + 1).padStart(3, '0');
-        const cleanTitle = file.name.replace(/\.[^/.]+$/, '');
+        const cleanTitle = file.name.replace(/\\.[^/.]+$/, '');
         const newProj = {
           id: 'proj-' + Date.now(), code: nextCode, title: nextCode,
-          subtitle: cleanTitle, duration: formatTime(Math.floor(probe.duration)), aspect: '9:16',
+          subtitle: cleanTitle, duration: 'Loading…', aspect: '9:16',
           isRealVideo: true, videoUrl: objectUrl, sourceFile: file,
           brollItems: [], brollEnabled: false,
           workflow: { video: true, clips: false, edit: false, broll: false, rendering: false, render: false, renderError: false, stage: 1 },
@@ -1229,11 +1198,36 @@
         state.projects.unshift(newProj);
         projectAdded = true;
         newProjectId = newProj.id;
+        state.pendingUploadProgress = 85;
         renderProjectsGrid();
-        state.pendingUploadProgress = null;
         openStudioForProject(newProj.id, false);
         closeNewProjectModal();
-        showToast('Video uploaded. Studio is ready.');
+        state.pendingUploadProgress = null;
+        try { updateWorkflowProgress(); } catch (uiError) { console.warn('Upload progress display skipped:', uiError); }
+        showToast('Video added to Studio. Loading video details…');
+
+        // The Studio player reads metadata asynchronously. Do not make project
+        // creation wait for a separate probe that could stall on large files.
+        const player = document.getElementById('realVideoElement');
+        if (player) {
+          player.onerror = () => {
+            const mediaError = player.error;
+            const reason = mediaError?.code === 4
+              ? 'This video codec is not supported by this browser. Please use MP4 (H.264).'
+              : 'The video was selected, but Chrome could not read it. Please try another MP4/MOV file.';
+            showToast(reason, 10000);
+          };
+          player.onloadedmetadata = () => {
+            const active = state.projects.find(project => project.id === newProj.id);
+            if (active && Number.isFinite(player.duration) && player.duration > 0) {
+              active.duration = formatTime(Math.floor(player.duration));
+              ensureWorkflowState(active).video = true;
+              renderProjectsGrid();
+              try { updateWorkflowProgress(); } catch (uiError) { console.warn('Upload progress display skipped:', uiError); }
+              showToast('Video is ready in Studio.');
+            }
+          };
+        }
       } catch (err) {
         if (projectAdded && newProjectId) {
           state.projects = state.projects.filter(project => project.id !== newProjectId);
@@ -1243,14 +1237,10 @@
         try { updateWorkflowProgress(); } catch (uiError) { console.warn('Upload progress reset skipped:', uiError); }
         if (objectUrl) URL.revokeObjectURL(objectUrl);
         console.error('Video upload error:', err);
-        showToast(err.message || 'Could not open this video. Please try another file.', 10000);
+        showToast(err.message || 'Could not add this video. Please try again.', 10000);
       } finally {
         state.pendingUploadProgress = null;
         try { updateWorkflowProgress(); } catch (uiError) { console.warn('Upload progress cleanup skipped:', uiError); }
-        if (probe) {
-          probe.removeAttribute('src');
-          probe.load();
-        }
       }
     }
 
