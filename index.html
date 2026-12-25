@@ -761,11 +761,11 @@
   <!-- ===================================================================== -->
   <!-- MODAL: NEW PROJECT (Upload Video or Paste Link)                       -->
   <!-- ===================================================================== -->
-  <div id="newProjectModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="newProjectModal" onclick="if(event.target===this) closeNewProjectModal(event)" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="sapphire-card rounded-3xl max-w-md w-full p-6 space-y-5 shadow-2xl">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-extrabold text-white">New Viral Project</h3>
-        <button onclick="closeNewProjectModal()" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer">✕</button>
+        <button type="button" onclick="closeNewProjectModal(event)" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer" aria-label="Close New Viral Project">✕</button>
       </div>
 
       <label for="newProjectVideoPicker" class="relative block w-full border-2 border-dashed border-cyan-500/40 hover:border-emerald-400 rounded-2xl p-6 text-center space-y-2 bg-[#080d1a] transition cursor-pointer">
@@ -1034,8 +1034,17 @@
       modal.classList.remove('hidden');
       try { audioEngine.unlock(); } catch (err) { console.warn('Audio unlock skipped:', err); }
     }
-    function closeNewProjectModal() {
-      document.getElementById('newProjectModal')?.classList.add('hidden');
+    function closeNewProjectModal(event) {
+      if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      const modal = document.getElementById('newProjectModal');
+      if (modal) modal.classList.add('hidden');
+      const picker = document.getElementById('newProjectVideoPicker');
+      if (picker) picker.value = '';
+      const status = document.getElementById('newProjectUploadStatus');
+      if (status) status.textContent = 'Waiting for video selection…';
     }
     function triggerOpenFolder(event) {
       if (event) { event.preventDefault(); event.stopPropagation(); }
@@ -3872,17 +3881,18 @@
       }
     }
 
-    // Bind the two video pickers directly after the DOM is ready.
-    // This avoids relying on inline onchange/global-name resolution.
+    // Capture file-picker changes at document level so both upload controls
+    // are handled even if a browser recreates or replaces an input element.
     function bindVideoUploadInputs() {
-      ['newProjectVideoPicker', 'videoUploadInput'].forEach((id) => {
-        const input = document.getElementById(id);
-        if (!input || input.dataset.uploadBound === '1') return;
-        input.dataset.uploadBound = '1';
-        input.addEventListener('change', (event) => {
-          handleRealVideoUpload(event);
-        });
-      });
+      if (document.documentElement.dataset.videoUploadDelegated === '1') return;
+      document.documentElement.dataset.videoUploadDelegated = '1';
+      document.addEventListener('change', (event) => {
+        const target = event.target;
+        if (!target || !['newProjectVideoPicker', 'videoUploadInput'].includes(target.id)) return;
+        handleRealVideoUpload(event);
+      }, true);
+      const status = document.getElementById('newProjectUploadStatus');
+      if (status) status.textContent = 'Picker ready — waiting for video selection…';
     }
 
     // Initialize on load
