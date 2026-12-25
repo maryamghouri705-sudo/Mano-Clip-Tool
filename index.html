@@ -776,6 +776,7 @@
               <div class="flex justify-between text-[10px] text-slate-300"><label for="warmthEdit">Warmth</label><span id="warmthEditValue">0%</span></div>
               <input id="warmthEdit" type="range" min="0" max="40" value="0" step="1" oninput="updateLiveColorFinishing()" class="w-full accent-violet-400"/>
             </div>
+            <button id="originalVideoToggle" type="button" onclick="toggleOriginalVideoPreview()" aria-pressed="false" class="w-full rounded-lg border border-emerald-400/40 bg-emerald-500/10 py-1.5 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/20">Show Original Video</button>
             <button type="button" onclick="resetColorFinishing()" class="w-full rounded-lg border border-white/15 py-1.5 text-[10px] font-bold text-slate-200 hover:bg-white/5">Reset color adjustments</button>
             <div class="border-t border-white/10 pt-2 space-y-2">
               <div class="text-[10px] font-extrabold text-violet-200">SHORT TEXT OVERLAY</div>
@@ -2109,7 +2110,7 @@
       if(p) p.fullVideoEditSettings={...(p.fullVideoEditSettings||{}),...settings,effects:getSelectedVideoEffects()};
       saveEditingAutosave(p);
       const video=document.getElementById('realVideoElement');
-      if(video) video.style.filter='brightness('+settings.brightness+'%) contrast('+settings.contrast+'%) saturate('+settings.saturation+'%) sepia('+settings.warmth+'%) '+(settings.effects||[settings.effect]).filter(Boolean).map(getFullVideoEffectFilter).join(' ');
+      if(video) video.style.filter = originalVideoPreviewMode ? 'none' : ('brightness('+settings.brightness+'%) contrast('+settings.contrast+'%) saturate('+settings.saturation+'%) sepia('+settings.warmth+'%) '+(settings.effects||[settings.effect]).filter(Boolean).map(getFullVideoEffectFilter).join(' '));
       const overlay=document.getElementById('fullVideoTextPreview');
       if(overlay) {
         overlay.textContent=settings.overlayText;
@@ -2188,6 +2189,25 @@
       updateEditingTextPreview();
     }
 
+    // Preview-only comparison switch. It never changes saved edit settings or export settings.
+    let originalVideoPreviewMode = false;
+
+    function toggleOriginalVideoPreview() {
+      originalVideoPreviewMode = !originalVideoPreviewMode;
+      const button = document.getElementById('originalVideoToggle');
+      if (button) {
+        button.textContent = originalVideoPreviewMode ? 'Back to Edited Preview' : 'Show Original Video';
+        button.setAttribute('aria-pressed', originalVideoPreviewMode ? 'true' : 'false');
+        button.classList.toggle('bg-emerald-500/25', originalVideoPreviewMode);
+        button.classList.toggle('border-emerald-300', originalVideoPreviewMode);
+      }
+      updateEditingTextPreview();
+      updateFullVideoEditing();
+      showToast(originalVideoPreviewMode
+        ? 'Original uploaded video colors shown. Your edits are محفوظ and unchanged.'
+        : 'Edited preview restored. All your effects and color settings are back.');
+    }
+
     function updateEditingTextPreview() {
       const preview = document.getElementById('selectedClipVideoElement');
       const effects=getSelectedVideoEffects();
@@ -2248,9 +2268,10 @@
       });
       const basic = ' brightness('+Number(document.getElementById('brightnessEdit')?.value ?? 100)+'%) contrast('+Number(document.getElementById('contrastEdit')?.value ?? 100)+'%) saturate('+Number(document.getElementById('saturationEdit')?.value ?? 100)+'%) sepia('+Number(document.getElementById('warmthEdit')?.value ?? 0)+'%)';
       const tuning = ' brightness('+light+'%) contrast('+detail+'%) saturate('+color+'%) sepia('+warmth+'%)';
-      if (preview) preview.style.filter = basic + base + tuning;
+      const previewFilter = originalVideoPreviewMode ? 'none' : (basic + base + tuning);
+      if (preview) preview.style.filter = previewFilter;
       const fullPreview = document.getElementById('realVideoElement');
-      if (fullPreview) fullPreview.style.filter = basic + base + tuning;
+      if (fullPreview) fullPreview.style.filter = previewFilter;
       const overlay = document.getElementById('shortTextPreviewOverlay');
       const text = (document.getElementById('overlayText')?.value || '').trim();
       if (overlay) {
