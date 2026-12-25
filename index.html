@@ -1153,30 +1153,39 @@
       const input = event?.target;
       const file = input?.files?.[0];
       if (!file) return;
+
+      let objectUrl = null;
+      let probe = null;
+      let projectAdded = false;
+      let newProjectId = null;
       state.pendingUploadProgress = 10;
-      updateWorkflowProgress();
+      try { updateWorkflowProgress(); } catch (uiError) { console.warn('Upload progress display skipped:', uiError); }
 
       // Clear the picker immediately so selecting the same file again also works.
       if (input) input.value = '';
       const supportedExtension = /\.(mp4|m4v|mov|webm|ogv|ogg)$/i.test(file.name || '');
       if (!(file.type || '').startsWith('video/') && !supportedExtension) {
+        state.pendingUploadProgress = null;
         showToast('Please choose a supported video file (MP4, MOV or WebM).', 9000);
         return;
       }
       if (!file.size) {
+        state.pendingUploadProgress = null;
         showToast('This video file is empty. Please choose another file.', 9000);
         return;
       }
 
-      audioEngine.unlock();
-      const objectUrl = URL.createObjectURL(file);
-      const probe = document.createElement('video');
-      probe.preload = 'metadata';
-      probe.muted = true;
-      probe.playsInline = true;
-      probe.src = objectUrl;
-
       try {
+        // Audio unlocking is optional for file validation; it must never stop the upload.
+        try { audioEngine.unlock(); } catch (audioError) { console.warn('Audio unlock deferred until Studio:', audioError); }
+
+        objectUrl = URL.createObjectURL(file);
+        probe = document.createElement('video');
+        probe.preload = 'metadata';
+        probe.muted = true;
+        probe.playsInline = true;
+        probe.src = objectUrl;
+
         showToast('Checking uploaded video…');
         await new Promise((resolve, reject) => {
           let settled = false;
@@ -1191,7 +1200,7 @@
           const timer = setTimeout(() => finish(new Error('Video check timed out. Try a smaller MP4 or WebM file.')), 30000);
           probe.onloadedmetadata = () => {
             state.pendingUploadProgress = 85;
-            updateWorkflowProgress();
+            try { updateWorkflowProgress(); } catch (uiError) { console.warn('Upload progress display skipped:', uiError); }
             if (!Number.isFinite(probe.duration) || probe.duration <= 0 || !probe.videoWidth || !probe.videoHeight) {
               finish(new Error('The selected file does not contain a readable video track.'));
             } else finish();
@@ -1200,6 +1209,7 @@
           probe.load();
         });
 
+        showToast('Video checked. Opening Studio…');
         const nextCode = String(state.projects.length + 1).padStart(3, '0');
         const cleanTitle = file.name.replace(/\.[^/.]+$/, '');
         const newProj = {
@@ -1215,23 +1225,31 @@
           ]
         };
 
-        closeNewProjectModal();
         state.projects.unshift(newProj);
+        projectAdded = true;
+        newProjectId = newProj.id;
         renderProjectsGrid();
         state.pendingUploadProgress = null;
         openStudioForProject(newProj.id, false);
-        showToast('Video uploaded and checked successfully.');
+        closeNewProjectModal();
+        showToast('Video uploaded. Studio is ready.');
       } catch (err) {
+        if (projectAdded && newProjectId) {
+          state.projects = state.projects.filter(project => project.id !== newProjectId);
+          try { renderProjectsGrid(); } catch (_) {}
+        }
         state.pendingUploadProgress = null;
-        updateWorkflowProgress();
-        URL.revokeObjectURL(objectUrl);
+        try { updateWorkflowProgress(); } catch (uiError) { console.warn('Upload progress reset skipped:', uiError); }
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
         console.error('Video upload error:', err);
         showToast(err.message || 'Could not open this video. Please try another file.', 10000);
       } finally {
         state.pendingUploadProgress = null;
-        updateWorkflowProgress();
-        probe.removeAttribute('src');
-        probe.load();
+        try { updateWorkflowProgress(); } catch (uiError) { console.warn('Upload progress cleanup skipped:', uiError); }
+        if (probe) {
+          probe.removeAttribute('src');
+          probe.load();
+        }
       }
     }
 
