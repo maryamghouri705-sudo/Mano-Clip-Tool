@@ -344,7 +344,7 @@
         <span id="stepConnector3" class="w-6 h-[1px] bg-slate-700"></span>
         <div id="stepEditPill" class="flex items-center gap-1.5 text-slate-500">
           <span data-step-icon class="w-4 h-4 rounded-full border border-slate-600 flex items-center justify-center text-[10px] font-black"></span>
-          <span>Edit</span>
+          <span>Editor</span>
         </div>
         <span id="stepConnector4" class="w-6 h-[1px] bg-slate-700"></span>
         <div id="stepBrollPill" class="flex items-center gap-1.5 text-slate-500">
@@ -2005,7 +2005,7 @@
       const selectedReady = activeMode === 'full' ? !!w.fullVideo : !!w.clips;
       const unlocked = [true, !!w.video, !!w.video, selectedReady, !!w.edit, !!w.broll];
       host.innerHTML = names.map((name,i) => {
-        const done = !!w[keys[i]], active = w.stage === i, disabled = !unlocked[i] || (i===1 && activeMode==='full') || (i===2 && activeMode==='short' && !!w.clips);
+        const done = !!w[keys[i]], active = w.stage === i, disabled = !unlocked[i] || (i===1 && activeMode==='full') || (i===2 && activeMode==='short');
         return '<button type="button" onclick="'+(i===3?'startEditingStage()':'goWorkflowStage('+i+')')+'" '+(disabled?'disabled':'')+
           ' class="px-2.5 py-2 rounded-lg border text-[10px] sm:text-xs font-extrabold transition '+
           (done?'bg-emerald-500/15 border-emerald-400/50 text-emerald-300':active?'bg-cyan-500/15 border-cyan-400/60 text-white':'bg-slate-800/70 border-slate-700 text-slate-400')+
@@ -2028,8 +2028,8 @@
       const waitingForBroll = w.stage===4 && !!activeProject?.brollEnabled &&
         (!!activeProject?.brollProcessing || ((!activeProject?.brollError && !activeProject?.brollNoTopics) && (!w.broll || !(activeProject?.brollItems || []).length)));
       next.disabled = externalOnly || (w.stage===0 && !w.video) ||
-        (w.stage===1 && activeMode==='short' && !w.clips) ||
-        (w.stage===2 && activeMode==='full' && !w.fullVideo) ||
+        (w.stage===1 && (activeMode!=='short' || !w.clips)) ||
+        (w.stage===2 && (activeMode!=='full' || !w.fullVideo)) ||
         (w.stage===3 && !selectedReady) || waitingForBroll ||
         (w.stage===5 && !!w.render) || (w.stage===5 && !!w.rendering);
       next.classList.toggle('opacity-40',next.disabled); next.classList.toggle('cursor-not-allowed',next.disabled);
@@ -2502,8 +2502,11 @@
       });
       [1, 2, 3, 4, 5].forEach((number) => {
         const connector = document.getElementById('stepConnector' + number);
-        if (connector) connector.className = 'w-6 h-[1px] ' +
-          (workflow[stages[number - 1].key] ? 'bg-emerald-500/70' : 'bg-slate-700');
+        if (connector) {
+          const branchComplete = number===3 && (workflow.clips || workflow.fullVideo);
+          connector.className = 'w-6 h-[1px] ' +
+            (branchComplete || workflow[stages[number - 1].key] ? 'bg-emerald-500/70' : 'bg-slate-700');
+        }
       });
       renderWorkflowNav();
     }
@@ -2958,6 +2961,9 @@
       state.isPlaying=false; updatePlaybackIcons(); audioEngine.stopAll();
       if (proj.videoMode!=='full') proj.shortClipsCache=Array.isArray(proj.clips)?proj.clips.slice():[];
       proj.videoMode='full';
+      const shortBtn=document.getElementById('shortVideoModeBtn'), fullBtn=document.getElementById('fullVideoModeBtn');
+      if(fullBtn){fullBtn.classList.add('ring-2','ring-cyan-300');}
+      if(shortBtn){shortBtn.classList.remove('ring-2','ring-emerald-300');}
       const duration=video.duration;
       proj.clips=[{id:'full-video-source',score:100,duration:formatTime(duration),startSec:0,endSec:duration,hook:'Complete uploaded video',reason:'Full Video mode',category:'full-video',lines:[]}];
       state.selectedClipIdx=0;
@@ -2980,6 +2986,9 @@
       proj.videoMode='short';
       const modeWorkflow=ensureWorkflowState(proj);
       modeWorkflow.fullVideo=false; modeWorkflow.progress.fullVideo=0; modeWorkflow.stage=1;
+      const shortBtn=document.getElementById('shortVideoModeBtn'), fullBtn=document.getElementById('fullVideoModeBtn');
+      if(shortBtn){shortBtn.classList.add('ring-2','ring-emerald-300');}
+      if(fullBtn){fullBtn.classList.remove('ring-2','ring-cyan-300');}
       const previewCheck = document.getElementById('realVideoElement');
       // Stop the original preview automatically before starting analysis.
       // Do not block clipping just because the preview is currently playing.
