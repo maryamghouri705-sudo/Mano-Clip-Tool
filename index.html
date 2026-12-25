@@ -2285,7 +2285,7 @@
       const warmth = Math.max(0, Math.min(40, Number(document.getElementById('warmthEdit')?.value || 0)));
       showEditingProgress(45, 'Applying frame, crop, subject framing and color finishing…');
       await waitForVisibleProgress();
-      const effect = document.querySelector('[data-video-effect].selected')?.dataset.videoEffect || 'none';
+      const effects=getSelectedVideoEffects();
       const overlayText = (document.getElementById('overlayText')?.value || '').trim().slice(0,180);
       const overlayLanguage = document.getElementById('overlayLanguage')?.value || 'en';
       const overlayPosition = document.getElementById('overlayPosition')?.value || 'bottom';
