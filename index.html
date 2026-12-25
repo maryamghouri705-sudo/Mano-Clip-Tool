@@ -411,10 +411,11 @@
             <!-- Clips Mode -->
             <div class="flex items-center justify-between gap-2">
               <label class="text-xs font-medium text-slate-300 shrink-0">Clips</label>
-              <select id="clipsModeSelect" class="w-44 px-3 py-2 rounded-xl sapphire-input text-xs font-semibold text-slate-200 cursor-pointer">
-                <option value="auto">Auto (Top Viral)</option>
-                <option value="3">Top 3 Viral Shorts</option>
-                
+              <select id="clipsModeSelect" class="w-44 px-3 py-2 rounded-xl sapphire-input text-xs font-semibold text-slate-200 cursor-pointer" title="Choose how many viral shorts to create">
+                <option value="auto">Auto (Top Viral · up to 3)</option>
+                <option value="1">1 Viral Short</option>
+                <option value="2">2 Viral Shorts</option>
+                <option value="3">3 Viral Shorts</option>
               </select>
             </div>
           </div>
@@ -2512,8 +2513,10 @@
       updateWorkflowProgress();
       const originalClips=Array.isArray(proj.clips)?proj.clips:[];
       try {
-        const mode=document.getElementById('clipsModeSelect')?.value||'3';
-        const wantedCount=3;
+        const mode=document.getElementById('clipsModeSelect')?.value||'auto';
+        // Auto returns up to the three highest-ranked clips; manual modes
+        // let the user request exactly one, two, or three clips.
+        const wantedCount = mode === 'auto' ? 3 : Math.max(1, Math.min(3, Number.parseInt(mode, 10) || 3));
         const duration=Math.max(15,Math.min(90,state.clipLengthSec||30));
         const totalDuration=Number(preview?.duration)||0;
         if(!Number.isFinite(totalDuration)||totalDuration<duration) {
@@ -2610,7 +2613,7 @@
         const selected=[];
         for(const item of ranked) {
           if(selected.every(other=>Math.abs(other.startSec-item.startSec)>=duration*0.75)) selected.push(item);
-          if(selected.length===wantedCount) break;
+          if(selected.length >= wantedCount) break;
         }
         selected.sort((a,b)=>a.startSec-b.startSec);
         proj.clips=selected.map((item,idx)=>{
