@@ -117,6 +117,47 @@
       #studioView > div.grid > section:first-child label { font-size: 9px; }
       #studioView > div.grid > section:first-child .rounded-xl, #studioView > div.grid > section:first-child .rounded-2xl { padding: 0.4rem; border-radius: 0.45rem; }
       #studioView > div.grid > section:first-child input[type=range] { height: 0.8rem; }
+      /* Keep the main playback bar's green fill visually locked to video time. */
+      #playerSeekSlider {
+        -webkit-appearance: none;
+        appearance: none;
+        height: 6px !important;
+        border: 0;
+        border-radius: 9999px;
+        background-color: transparent;
+        background-repeat: no-repeat;
+        transition: none !important;
+        padding: 0;
+      }
+      #playerSeekSlider::-webkit-slider-runnable-track {
+        height: 6px;
+        border-radius: 9999px;
+        background: transparent;
+      }
+      #playerSeekSlider::-moz-range-track {
+        height: 6px;
+        border-radius: 9999px;
+        background: transparent;
+      }
+      #playerSeekSlider::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 13px;
+        height: 13px;
+        margin-top: -3.5px;
+        border: 0;
+        border-radius: 50%;
+        background: #34d399;
+        box-shadow: 0 0 5px rgba(52,211,153,.45);
+      }
+      #playerSeekSlider::-moz-range-thumb {
+        width: 13px;
+        height: 13px;
+        border: 0;
+        border-radius: 50%;
+        background: #34d399;
+        box-shadow: 0 0 5px rgba(52,211,153,.45);
+      }
       #studioView > div.grid > section:first-child button { padding: 0.3rem 0.4rem; font-size: 9px; }
       #studioView > div.grid > section:first-child .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.65rem; }
       #studioView > div.grid > section:first-child .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.5rem; }
