@@ -3277,10 +3277,10 @@
           preview.style.objectPosition = 'center';
         }
       }
-      const previewTitle = document.getElementById('selectedPreviewTitle');
-      const timelineTitle = document.getElementById('shortTimelineTitle');
-      if (previewTitle) previewTitle.textContent = isFullVideo ? 'Full Video Preview' : 'Selected Short Preview';
-      if (timelineTitle) timelineTitle.textContent = isFullVideo ? 'FULL VIDEO TIMELINE' : 'SHORT TIMELINE';
+      const modePreviewHeading = document.getElementById('selectedPreviewTitle');
+      const modeTimelineHeading = document.getElementById('shortTimelineTitle');
+      if (modePreviewHeading) modePreviewHeading.textContent = isFullVideo ? 'Full Video Preview' : 'Selected Short Preview';
+      if (modeTimelineHeading) modeTimelineHeading.textContent = isFullVideo ? 'FULL VIDEO TIMELINE' : 'SHORT TIMELINE';
       const clipKey = proj.id + ':' + (isFullVideo ? 'gallery-short-' + previewIdx : previewIdx) + ':' + bounds.start + ':' + bounds.end;
 
       if (placeholder) placeholder.classList.add('hidden');
