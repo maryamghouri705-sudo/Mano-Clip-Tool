@@ -4153,17 +4153,34 @@
           const tracks = [...canvasStream.getVideoTracks()];
 
           if (proj.isRealVideo) {
-            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-            if (!AudioContextClass) throw new Error('Web Audio is not supported by this browser');
-            exportAudioContext = new AudioContextClass();
-            exportMediaSource = exportAudioContext.createMediaElementSource(sourceVideo);
-            exportAudioDestination = exportAudioContext.createMediaStreamDestination();
-            exportMediaSource.connect(exportAudioDestination);
-            exportMediaSource.connect(exportAudioContext.destination);
-            await exportAudioContext.resume();
-            const audioTracks = exportAudioDestination.stream.getAudioTracks();
-            if (!audioTracks.length) throw new Error('No audio track found in the uploaded video');
-            audioTracks.forEach(track => tracks.push(track));
+            // Capture audio directly from the same source media element that drives
+            // the export video. This keeps both tracks on the source video's clock
+            // and avoids lip-sync drift caused by a separate Web Audio clock.
+            const captureSource = sourceVideo.captureStream || sourceVideo.mozCaptureStream;
+            let sourceAudioTracks = [];
+            if (typeof captureSource === 'function') {
+              try {
+                sourceStream = captureSource.call(sourceVideo);
+                sourceAudioTracks = sourceStream.getAudioTracks();
+              } catch (captureError) {
+                console.warn('Native source audio capture unavailable; using Web Audio fallback:', captureError);
+              }
+            }
+            if (sourceAudioTracks.length) {
+              sourceAudioTracks.forEach(track => tracks.push(track));
+            } else {
+              // Compatibility fallback for browsers that cannot capture media-element audio.
+              const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+              if (!AudioContextClass) throw new Error('Audio capture is not supported by this browser');
+              exportAudioContext = new AudioContextClass();
+              exportMediaSource = exportAudioContext.createMediaElementSource(sourceVideo);
+              exportAudioDestination = exportAudioContext.createMediaStreamDestination();
+              exportMediaSource.connect(exportAudioDestination);
+              await exportAudioContext.resume();
+              const fallbackAudioTracks = exportAudioDestination.stream.getAudioTracks();
+              if (!fallbackAudioTracks.length) throw new Error('No audio track found in the uploaded video');
+              fallbackAudioTracks.forEach(track => tracks.push(track));
+            }
           }
 
           const outputStream = new MediaStream(tracks);
