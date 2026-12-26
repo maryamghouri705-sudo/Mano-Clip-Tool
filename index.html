@@ -2227,9 +2227,14 @@
         if(el && label) label.textContent=el.value+'%';
       });
       const previewFilter = originalVideoPreviewMode ? 'none' : (base + ' brightness('+light+'%) contrast('+detail+'%) saturate('+color+'%) sepia('+warmth+'%)');
+      // Apply the same selected gallery look to every in-app video preview surface.
+      // The main player can be a canvas (sampleStudioCanvas) rather than an HTML video,
+      // so filtering only the two video elements leaves that preview unchanged.
       if (preview) preview.style.filter = previewFilter;
       const fullPreview = document.getElementById('realVideoElement');
       if (fullPreview) fullPreview.style.filter = previewFilter;
+      const mainCanvasPreview = document.getElementById('sampleStudioCanvas');
+      if (mainCanvasPreview) mainCanvasPreview.style.filter = previewFilter;
       const overlay = document.getElementById('shortTextPreviewOverlay');
       const text = (document.getElementById('overlayText')?.value || '').trim();
       if (overlay) {
