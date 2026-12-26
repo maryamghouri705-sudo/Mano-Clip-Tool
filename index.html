@@ -2642,8 +2642,13 @@
         videoEl.muted = audioEngine.isMuted;
         videoEl.volume = audioEngine.volume;
         if (state.isPlaying) {
+          // Re-apply the exact shared gallery/tuning filter immediately before
+          // playback so starting Full Video cannot wash out the selected color.
+          if (proj.videoMode === 'full') updateEditingTextPreview();
           startPlayerSeekFrameSync(videoEl);
-          videoEl.play().catch((err) => {
+          videoEl.play().then(() => {
+            if (proj.videoMode === 'full') updateEditingTextPreview();
+          }).catch((err) => {
             console.warn('Video preview could not start:', err);
             state.isPlaying = false;
             stopPlayerSeekFrameSync(videoEl);
