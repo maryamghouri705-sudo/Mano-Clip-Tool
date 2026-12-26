@@ -814,7 +814,7 @@
       </div>
 
       <label for="newProjectVideoPicker" class="relative block w-full border-2 border-dashed border-cyan-500/40 hover:border-emerald-400 rounded-2xl p-6 text-center space-y-2 bg-[#080d1a] transition cursor-pointer">
-        <input type="file" id="newProjectVideoPicker" accept="video/mp4,video/quicktime,video/webm,video/*,.mp4,.mov,.m4v" class="absolute inset-0 z-10 w-full h-full opacity-0 cursor-pointer" aria-label="Choose video file" />
+        <input type="file" id="newProjectVideoPicker" accept="video/mp4,video/quicktime,video/webm,video/*,.mp4,.mov,.m4v" class="absolute inset-0 z-10 w-full h-full opacity-0 cursor-pointer" aria-label="Choose video file" onchange="handleRealVideoUpload(event)" />
         <span class="pointer-events-none block w-12 h-12 rounded-2xl emerald-cyan-btn text-slate-950 mx-auto flex items-center justify-center text-xl font-black shadow-lg">
           ↑
         </span>
@@ -4261,7 +4261,7 @@
     // Bind directly to the two real file inputs. This avoids relying on a
     // document-level delegated change event for the browser file picker.
     function bindVideoUploadInputs() {
-      ['newProjectVideoPicker', 'videoUploadInput'].forEach((inputId) => {
+      ['videoUploadInput'].forEach((inputId) => {
         const input = document.getElementById(inputId);
         if (!input || input.dataset.videoUploadBound === '1') return;
         input.dataset.videoUploadBound = '1';
