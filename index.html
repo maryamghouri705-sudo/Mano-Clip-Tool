@@ -1986,6 +1986,7 @@
       }
       if (typeof proj.workflow.stage !== 'number') proj.workflow.stage = 0;
       if (typeof proj.workflow.fullVideo !== 'boolean') proj.workflow.fullVideo = false;
+      if (typeof proj.workflow.fullVideoExported !== 'boolean') proj.workflow.fullVideoExported = false;
       if (!proj.workflow.progress) proj.workflow.progress = {};
       return proj.workflow;
     }
@@ -3582,6 +3583,16 @@
             const shortReadout = document.getElementById('shortTimelineReadout');
             if (shortSlider) shortSlider.value = shortPct;
             if (shortReadout) shortReadout.textContent = `${formatTime(shortCurrent)} / ${formatTime(bounds.duration)}`;
+            if (proj.videoMode === 'full') {
+              const workflow = ensureWorkflowState(proj);
+              if (!workflow.rendering && !workflow.fullVideoExported && !shortVideo.paused) {
+                const playbackProgress = Math.min(99, Math.floor(shortPct));
+                if (workflow.progress.fullVideo !== playbackProgress) {
+                  workflow.progress.fullVideo = playbackProgress;
+                  updateWorkflowProgress();
+                }
+              }
+            }
           }
           const timelinePlayhead = document.getElementById('timelinePlayhead');
           if (timelinePlayhead) timelinePlayhead.style.left = Math.max(0, Math.min(100, timelinePct)) + '%';
