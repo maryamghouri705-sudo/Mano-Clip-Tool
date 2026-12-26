@@ -2803,7 +2803,9 @@
     function seekShortTimeline(value) {
       const video = document.getElementById('selectedClipVideoElement');
       const proj = getActiveProject();
-      const clip = proj?.clips?.[state.selectedClipIdx];
+      const clips = proj?.videoMode === 'full' ? proj.shortClipsCache : proj?.clips;
+      const idx = proj?.videoMode === 'full' ? (state.selectedShortPreviewIdx || 0) : state.selectedClipIdx;
+      const clip = clips?.[idx];
       if (!video || !clip) return;
       const bounds = getSelectedClipBounds(clip);
       video.currentTime = bounds.start + Number(value) / 100 * bounds.duration;
@@ -3236,31 +3238,21 @@
       const preview = document.getElementById('selectedClipVideoElement');
       const placeholder = document.getElementById('selectedClipVideoPlaceholder');
       const timing = document.getElementById('selectedShortTiming');
-      if (!preview || !proj || !proj.isRealVideo || !proj.videoUrl || !proj.clips?.length) {
+      const isFullVideo = proj?.videoMode === 'full';
+      const previewClips = isFullVideo && Array.isArray(proj.shortClipsCache) && proj.shortClipsCache.length ? proj.shortClipsCache : proj?.clips;
+      const previewIdx = isFullVideo ? (state.selectedShortPreviewIdx || 0) : idx;
+      if (!preview || !proj || !proj.isRealVideo || !proj.videoUrl || !previewClips?.length) {
         if (preview) { preview.pause(); preview.removeAttribute('src'); preview.load(); }
         if (placeholder) placeholder.classList.remove('hidden');
         if (timing) timing.textContent = 'Select a Short';
         return;
       }
 
-      const clip = proj.clips[idx] || proj.clips[0];
+      const clip = previewClips[previewIdx] || previewClips[0];
       const bounds = getSelectedClipBounds(clip);
-      const isFullVideo = proj.videoMode === 'full';
       const previewFrame = document.getElementById('selectedClipPreviewFrame');
       if (previewFrame) {
-        if (isFullVideo) {
-          const source = document.getElementById('realVideoElement');
-          const ratio = source?.videoWidth > 0 && source?.videoHeight > 0 ? source.videoWidth / source.videoHeight : 16/9;
-          previewFrame.style.width = '100%';
-          previewFrame.style.minWidth = '0';
-          previewFrame.style.maxWidth = '100%';
-          previewFrame.style.height = 'min(38vh, 390px)';
-          previewFrame.style.minHeight = '180px';
-          previewFrame.style.maxHeight = '390px';
-          previewFrame.style.aspectRatio = String(ratio);
-          preview.style.objectFit = 'contain';
-          preview.style.objectPosition = 'center';
-        } else {
+        {
           previewFrame.style.width = '130px';
           previewFrame.style.minWidth = '130px';
           previewFrame.style.maxWidth = '130px';
@@ -3272,7 +3264,7 @@
           preview.style.objectPosition = 'center';
         }
       }
-      const clipKey = proj.id + ':' + idx + ':' + bounds.start + ':' + bounds.end;
+      const clipKey = proj.id + ':' + (isFullVideo ? 'gallery-short-' + previewIdx : previewIdx) + ':' + bounds.start + ':' + bounds.end;
 
       if (placeholder) placeholder.classList.add('hidden');
       preview.pause();
@@ -3298,14 +3290,12 @@
           const n = Math.max(0, Math.floor(value));
           return String(Math.floor(n / 60)).padStart(2,'0') + ':' + String(n % 60).padStart(2,'0');
         };
-        timing.textContent = isFullVideo
-          ? 'FULL VIDEO · ' + fmt(bounds.duration)
-          : 'SHORT ' + (idx + 1) + ' · ' + fmt(bounds.duration) + ' · ' + fmt(bounds.start) + '–' + fmt(bounds.end);
+        timing.textContent = 'SHORT ' + (previewIdx + 1) + ' · ' + fmt(bounds.duration) + ' · ' + fmt(bounds.start) + '–' + fmt(bounds.end);
       }
       const previewTitle = document.getElementById('selectedPreviewTitle');
       const timelineTitle = document.getElementById('shortTimelineTitle');
-      if (previewTitle) previewTitle.textContent = isFullVideo ? 'Full Video Preview' : 'Selected Short Preview';
-      if (timelineTitle) timelineTitle.textContent = isFullVideo ? 'FULL VIDEO TIMELINE' : 'SHORT TIMELINE';
+      if (previewTitle) previewTitle.textContent = 'Selected Short Preview';
+      if (timelineTitle) timelineTitle.textContent = 'SHORT TIMELINE';
       const shortEnd = document.getElementById('shortTimelineEnd');
       const shortReadout = document.getElementById('shortTimelineReadout');
       const shortSlider = document.getElementById('shortTimelineSlider');
@@ -3330,8 +3320,8 @@
       if (!button) return;
       const playing = !!preview && !preview.paused && !preview.ended;
       const isFullVideo = getActiveProject()?.videoMode === 'full';
-      button.textContent = playing ? (isFullVideo ? '❚❚ Pause Full Video' : '❚❚ Pause Short') : (isFullVideo ? '▶ Play Full Video' : '▶ Play Short');
-      button.setAttribute('aria-label', playing ? (isFullVideo ? 'Pause full video' : 'Pause selected short') : (isFullVideo ? 'Play full video' : 'Play selected short'));
+      button.textContent = playing ? '❚❚ Pause Short' : '▶ Play Short';
+      button.setAttribute('aria-label', playing ? 'Pause selected short' : 'Play selected short');
     }
 
     async function toggleSelectedShortPlayback() {
@@ -3371,11 +3361,14 @@
     async function selectViralClip(idx, autoPlay = false) {
       audioEngine.unlock();
       const requestId = ++clipPreviewRequestId;
-      state.selectedClipIdx = idx;
-      updateSelectedClipVideoPreview(idx);
       const proj = getActiveProject();
-      const clip = proj.clips[idx] || proj.clips[0];
-      document.getElementById('timelineStatusLabel').textContent = proj.videoMode === 'full' ? 'Full Video · ' + formatTime(getSelectedClipBounds(clip).duration) : `Clip #${idx + 1} (${clip.score}% AI Score)`;
+      const isFullMode = proj?.videoMode === 'full';
+      if (isFullMode) state.selectedShortPreviewIdx = idx;
+      else state.selectedClipIdx = idx;
+      updateSelectedClipVideoPreview(idx);
+      const clipList = isFullMode && Array.isArray(proj.shortClipsCache) && proj.shortClipsCache.length ? proj.shortClipsCache : proj.clips;
+      const clip = clipList[idx] || clipList[0];
+      document.getElementById('timelineStatusLabel').textContent = isFullMode ? 'Full Video · ' + formatTime(getSelectedClipBounds(proj.clips[0]).duration) : `Clip #${idx + 1} (${clip.score}% AI Score)`;
 
       if (proj.isRealVideo) {
         // Keep the original Player untouched. Play only the bounded clip preview
@@ -3473,14 +3466,15 @@
     function renderViralShortsPanel() {
       const container = document.getElementById('viralShortsContainer');
       const proj = getActiveProject();
-      document.getElementById('shortsBadgeCount').textContent = proj.videoMode==='full' ? 'Full Video' : `${proj.clips.length} Clips`;
+      const displayClips = proj.videoMode === 'full' && Array.isArray(proj.shortClipsCache) && proj.shortClipsCache.length ? proj.shortClipsCache : proj.clips;
+      document.getElementById('shortsBadgeCount').textContent = `${displayClips.length} Shorts`;
       container.innerHTML = '';
 
-      proj.clips.forEach((clip, idx) => {
+      displayClips.forEach((clip, idx) => {
         const selected = idx === state.selectedClipIdx;
         const dl = shortDownloadState[idx] || { status: 'idle', percent: 0, elapsed: 0, duration: state.clipLengthSec };
         const card = document.createElement('div');
-        card.className = 'hidden';
+        card.className = 'rounded-lg border border-emerald-400/20 bg-white/5 p-2 space-y-2';
 
         const statusText = dl.status === 'done' ? '✓ Downloaded'
           : dl.status === 'working' ? (dl.phase || 'Preparing video…')
