@@ -2168,14 +2168,7 @@
         : 'Edited preview restored. All your effects and color settings are back.');
     }
 
-    function updateEditingTextPreview() {
-      const preview = document.getElementById('selectedClipVideoElement');
-      const effects=getSelectedVideoEffects();
-      const strength = Math.max(0, Math.min(2, Number(document.getElementById('effectStrength')?.value ?? 100) / 100));
-      const light = Number(document.getElementById('effectLight')?.value ?? 100);
-      const detail = Number(document.getElementById('effectContrast')?.value ?? 100);
-      const color = Number(document.getElementById('effectColor')?.value ?? 100);
-      const warmth = Number(document.getElementById('effectWarmth')?.value ?? 0);
+    function getVideoEffectFilter(effect, strength) {
       const effectMap = {
         none:'', cinematic:'contrast('+(1 + .12*strength)+') saturate('+(1 + .08*strength)+')',
         bw:'grayscale('+strength+')', vintage:'sepia('+(.38*strength)+') saturate('+(1-(.18*strength))+') contrast('+(1+.04*strength)+')',
@@ -2221,6 +2214,18 @@
                 softSkin:'sepia('+( .1*strength)+') saturate('+(1+.08*strength)+') brightness('+(1+.08*strength)+') contrast('+(1-.1*strength)+')',
                 graphicNovel:'contrast('+(1+.55*strength)+') saturate('+(1+.35*strength)+') brightness('+(1-.04*strength)+')',aerochrome:'hue-rotate('+(115*strength)+'deg) saturate('+(1+.55*strength)+') contrast('+(1+.12*strength)+')',technicolor:'saturate('+(1+.65*strength)+') contrast('+(1+.18*strength)+') sepia('+( .08*strength)+')',bleachBypass:'grayscale('+( .38*strength)+') contrast('+(1+.42*strength)+') saturate('+(1-.28*strength)+')',kodachrome:'sepia('+( .12*strength)+') saturate('+(1+.42*strength)+') contrast('+(1+.16*strength)+') hue-rotate('+(-6*strength)+'deg)',neonNoir:'grayscale('+( .18*strength)+') hue-rotate('+(285*strength)+'deg) saturate('+(1+.8*strength)+') contrast('+(1+.3*strength)+')',goldenCinema:'sepia('+( .22*strength)+') saturate('+(1+.35*strength)+') contrast('+(1+.12*strength)+') brightness('+(1+.04*strength)+')',infrared:'hue-rotate('+(155*strength)+'deg) saturate('+(1+.65*strength)+') contrast('+(1+.12*strength)+')',chrome:'saturate('+(1-.28*strength)+') contrast('+(1+.35*strength)+') brightness('+(1+.04*strength)+')'
       };
+      return effectMap[effect] || '';
+    }
+
+    function updateEditingTextPreview() {
+      const preview = document.getElementById('selectedClipVideoElement');
+      const effects=getSelectedVideoEffects();
+      const strength = Math.max(0, Math.min(2, Number(document.getElementById('effectStrength')?.value ?? 100) / 100));
+      const light = Number(document.getElementById('effectLight')?.value ?? 100);
+      const detail = Number(document.getElementById('effectContrast')?.value ?? 100);
+      const color = Number(document.getElementById('effectColor')?.value ?? 100);
+      const warmth = Number(document.getElementById('effectWarmth')?.value ?? 0);
+      const base=effects.map(x=>getVideoEffectFilter(x,strength)).filter(Boolean).join(' ');
       const base=effects.map(x=>effectMap[x]||'').filter(Boolean).join(' ');
       ['effectStrength','effectLight','effectContrast','effectColor','effectWarmth'].forEach(id => {
         const el=document.getElementById(id), label=document.getElementById(id+'Value');
@@ -4105,54 +4110,10 @@
               const warmth = Math.max(0, Math.min(40, Number(finish.warmth ?? 0)));
               const tuning=finish.effectTuning || {};
               const strength=Math.max(0,Math.min(2,Number(tuning.strength ?? 100)/100));
-              const effectFilters={
-                none:'',cinematic:' contrast('+(1+.12*strength)+') saturate('+(1+.08*strength)+')',
-                bw:' grayscale('+strength+')',vintage:' sepia('+(Math.min(.8,.38*strength))+') saturate('+(1-.18*strength)+') contrast('+(1+.04*strength)+')',
-                vivid:' saturate('+(1+.32*strength)+') contrast('+(1+.08*strength)+')',soft:' saturate('+(1-.12*strength)+') brightness('+(1+.04*strength)+')',
-                warm:' sepia('+(Math.min(.8,.22*strength))+') saturate('+(1+.12*strength)+')',
-                cool:' hue-rotate('+(12*strength)+'deg) saturate('+(1+.12*strength)+')',
-                dramatic:' contrast('+(1+.32*strength)+') saturate('+(1+.18*strength)+')',
-                glow:' brightness('+(1+.12*strength)+') saturate('+(1+.16*strength)+')',
-                fade:' contrast('+(1-.18*strength)+') saturate('+(1-.22*strength)+') brightness('+(1+.08*strength)+')',
-                teal:' hue-rotate('+(-18*strength)+'deg) saturate('+(1+.2*strength)+')',
-                dreamy:' blur('+(1.2*strength)+'px) brightness('+(1+.1*strength)+') saturate('+(1+.08*strength)+')',
-
-                portrait:'brightness('+(1+.04*strength)+') saturate('+(1+.08*strength)+') contrast('+(1+.04*strength)+')',
-                golden:'sepia('+(Math.min(.7,.28*strength))+') saturate('+(1+.22*strength)+') brightness('+(1+.04*strength)+')',
-                sunset:'sepia('+(Math.min(.8,.34*strength))+') hue-rotate('+(-8*strength)+'deg) saturate('+(1+.28*strength)+')',
-                rose:'sepia('+(Math.min(.5,.16*strength))+') hue-rotate('+(-18*strength)+'deg) saturate('+(1+.2*strength)+')',
-                pastel:'saturate('+(1-.28*strength)+') brightness('+(1+.12*strength)+') contrast('+(1-.1*strength)+')',
-                matte:'contrast('+(1-.2*strength)+') saturate('+(1-.08*strength)+') brightness('+(1+.04*strength)+')',
-                crisp:'contrast('+(1+.22*strength)+') saturate('+(1+.12*strength)+')',
-                noir:'grayscale('+strength+') contrast('+(1+.28*strength)+')',
-                film:'sepia('+(Math.min(.28,.1*strength))+') contrast('+(1+.08*strength)+') saturate('+(1+.04*strength)+')',
-                retro:'sepia('+(Math.min(.55,.24*strength))+') hue-rotate('+( -10*strength)+'deg) contrast('+(1+.06*strength)+')',
-                autumn:'sepia('+(Math.min(.55,.2*strength))+') hue-rotate('+(-22*strength)+'deg) saturate('+(1+.22*strength)+')',
-                ice:'hue-rotate('+(18*strength)+'deg) saturate('+(1+.12*strength)+') brightness('+(1+.05*strength)+')',
-                emerald:'hue-rotate('+( -28*strength)+'deg) saturate('+(1+.24*strength)+')',
-                cyberpunk:'hue-rotate('+(42*strength)+'deg) saturate('+(1+.5*strength)+') contrast('+(1+.14*strength)+')',
-                underwater:'hue-rotate('+(22*strength)+'deg) saturate('+(1+.12*strength)+') brightness('+(1-.04*strength)+')',
-                bleach:'contrast('+(1+.28*strength)+') saturate('+(1-.38*strength)+') brightness('+(1+.08*strength)+')',
-                cinemaTeal:'hue-rotate('+( -14*strength)+'deg) saturate('+(1+.3*strength)+') contrast('+(1+.12*strength)+')',
-                softFocus:'blur('+(0.7*strength)+'px) brightness('+(1+.08*strength)+') saturate('+(1+.08*strength)+')',
-                brightPop:'brightness('+(1+.18*strength)+') contrast('+(1+.12*strength)+') saturate('+(1+.22*strength)+')',
-                deepBlue:'hue-rotate('+(30*strength)+'deg) saturate('+(1+.18*strength)+') contrast('+(1+.1*strength)+')',tealOrange:'hue-rotate('+(-22*strength)+'deg) saturate('+(1+.24*strength)+') contrast('+(1+.1*strength)+')',kodakPrint:'sepia('+( .12*strength)+') saturate('+(1+.12*strength)+') contrast('+(1+.12*strength)+')',portra:'sepia('+( .12*strength)+') saturate('+(1-.08*strength)+') brightness('+(1+.04*strength)+') contrast('+(1-.04*strength)+')',cinestill:'hue-rotate('+(-12*strength)+'deg) sepia('+( .12*strength)+') saturate('+(1+.3*strength)+') contrast('+(1+.12*strength)+')',fuji:'hue-rotate('+(-6*strength)+'deg) saturate('+(1+.25*strength)+') contrast('+(1+.06*strength)+')',ektachrome:'saturate('+(1+.28*strength)+') contrast('+(1+.12*strength)+') hue-rotate('+(4*strength)+'deg)',tungsten:'hue-rotate('+(18*strength)+'deg) saturate('+(1+.12*strength)+') brightness('+(1-.04*strength)+')',moonlight:'hue-rotate('+(22*strength)+'deg) saturate('+(1-.18*strength)+') brightness('+(1-.1*strength)+') contrast('+(1+.1*strength)+')',dayForNight:'hue-rotate('+(18*strength)+'deg) saturate('+(1-.28*strength)+') brightness('+(1-.28*strength)+') contrast('+(1+.15*strength)+')',commercial:'contrast('+(1+.08*strength)+') saturate('+(1+.05*strength)+') brightness('+(1+.03*strength)+')',skinTone:'sepia('+( .08*strength)+') saturate('+(1+.06*strength)+') brightness('+(1+.04*strength)+')',food:'saturate('+(1+.35*strength)+') contrast('+(1+.12*strength)+') brightness('+(1+.04*strength)+')',travel:'saturate('+(1+.18*strength)+') contrast('+(1+.08*strength)+') brightness('+(1+.04*strength)+')',forest:'hue-rotate('+(-24*strength)+'deg) saturate('+(1+.2*strength)+') contrast('+(1+.08*strength)+')',desert:'sepia('+( .24*strength)+') hue-rotate('+(-6*strength)+'deg) saturate('+(1+.12*strength)+')',arctic:'hue-rotate('+(28*strength)+'deg) saturate('+(1-.05*strength)+') contrast('+(1+.08*strength)+')',midnight:'hue-rotate('+(24*strength)+'deg) saturate('+(1+.1*strength)+') brightness('+(1-.18*strength)+') contrast('+(1+.16*strength)+')',fadedPastel:'sepia('+( .08*strength)+') saturate('+(1-.22*strength)+') brightness('+(1+.12*strength)+') contrast('+(1-.12*strength)+')',silverScreen:'grayscale('+( .85*strength)+') contrast('+(1+.18*strength)+') brightness('+(1+.04*strength)+')',amberNoir:'sepia('+( .28*strength)+') contrast('+(1+.18*strength)+') saturate('+(1-.08*strength)+')',aerochrome:'hue-rotate('+(115*strength)+'deg) saturate('+(1+.55*strength)+') contrast('+(1+.12*strength)+')',technicolor:'saturate('+(1+.65*strength)+') contrast('+(1+.18*strength)+') sepia('+( .08*strength)+')',bleachBypass:'grayscale('+( .38*strength)+') contrast('+(1+.42*strength)+') saturate('+(1-.28*strength)+')',kodachrome:'sepia('+( .12*strength)+') saturate('+(1+.42*strength)+') contrast('+(1+.16*strength)+') hue-rotate('+(-6*strength)+'deg)',neonNoir:'grayscale('+( .18*strength)+') hue-rotate('+(285*strength)+'deg) saturate('+(1+.8*strength)+') contrast('+(1+.3*strength)+')',goldenCinema:'sepia('+( .22*strength)+') saturate('+(1+.35*strength)+') contrast('+(1+.12*strength)+') brightness('+(1+.04*strength)+')',infrared:'hue-rotate('+(155*strength)+'deg) saturate('+(1+.65*strength)+') contrast('+(1+.12*strength)+')',chrome:'saturate('+(1-.28*strength)+') contrast('+(1+.35*strength)+') brightness('+(1+.04*strength)+')',
-                polaroid:'sepia('+( .12*strength)+') saturate('+(1-.12*strength)+') brightness('+(1+.08*strength)+') contrast('+(1-.08*strength)+')',
-                lomo:'saturate('+(1+.42*strength)+') contrast('+(1+.28*strength)+') sepia('+( .06*strength)+')',
-                crossProcess:'hue-rotate('+(-16*strength)+'deg) saturate('+(1+.38*strength)+') contrast('+(1+.22*strength)+')',
-                cyanotype:'grayscale('+strength+') sepia('+( .55*strength)+') hue-rotate('+(165*strength)+'deg) saturate('+(1+.25*strength)+')',
-                softGlow:'brightness('+(1+.12*strength)+') saturate('+(1+.08*strength)+') blur('+( .35*strength)+'px)',
-                vhs:'hue-rotate('+(8*strength)+'deg) saturate('+(1-.18*strength)+') contrast('+(1+.12*strength)+')',
-                copper:'sepia('+( .42*strength)+') saturate('+(1+.18*strength)+') hue-rotate('+(-8*strength)+'deg)',
-                lavender:'hue-rotate('+(275*strength)+'deg) saturate('+(1-.18*strength)+') brightness('+(1+.06*strength)+')',
-                steel:'grayscale('+( .45*strength)+') hue-rotate('+(185*strength)+'deg) saturate('+(1-.22*strength)+') contrast('+(1+.18*strength)+')',
-                vividNature:'saturate('+(1+.48*strength)+') contrast('+(1+.14*strength)+') hue-rotate('+(-8*strength)+'deg)',
-                softSkin:'brightness('+(1+.06*strength)+') saturate('+(1-.08*strength)+') contrast('+(1-.06*strength)+') blur('+( .18*strength)+'px)',
-                graphicNovel:'contrast('+(1+.55*strength)+') saturate('+(1+.35*strength)+') brightness('+(1-.04*strength)+')'
-              };
+              
               const tuned=tuning;
               ctx.save();
-              ctx.filter = 'brightness(' + brightness + '%) contrast(' + contrast + '%) saturate(' + saturation + '%) sepia(' + warmth + '%) brightness('+(tuned.light ?? 100)+'%) contrast('+(tuned.contrast ?? 100)+'%) saturate('+(tuned.color ?? 100)+'%) sepia('+(tuned.warmth ?? 0)+'%)' + (Array.isArray(finish.effects)?finish.effects:[finish.effect]).map(x=>effectFilters[x]||'').join(' ');
+              ctx.filter = 'brightness(' + brightness + '%) contrast(' + contrast + '%) saturate(' + saturation + '%) sepia(' + warmth + '%) brightness('+(tuned.light ?? 100)+'%) contrast('+(tuned.contrast ?? 100)+'%) saturate('+(tuned.color ?? 100)+'%) sepia('+(tuned.warmth ?? 0)+'%)' + (Array.isArray(finish.effects)?finish.effects:[finish.effect]).map(x=>getVideoEffectFilter(x,strength)).filter(Boolean).join(' ');
               ctx.drawImage(source, sx, sy, cw, ch, 0, 0, width, height);
               ctx.restore();
             } else if (!proj.isRealVideo) {
