@@ -4017,6 +4017,7 @@
         let exportAudioDestination = null;
         let rafId = 0;
         let videoFrameCallbackId = 0;
+        let endWatchdog = 0;
         let settled = false;
         let recorder = null;
         let dlDuration = estimatedDuration;
@@ -4025,6 +4026,7 @@
           if (settled) return;
           settled = true;
           cancelAnimationFrame(rafId);
+          if (endWatchdog) { clearInterval(endWatchdog); endWatchdog = 0; }
           if (videoFrameCallbackId && typeof sourceVideo.cancelVideoFrameCallback === 'function') {
             try { sourceVideo.cancelVideoFrameCallback(videoFrameCallbackId); } catch (_) {}
           }
@@ -4346,6 +4348,19 @@
           recorder.start(500);
           if (proj.isRealVideo) await sourceVideo.play();
           for (const v of brollVideos) { try { await v.play(); } catch (_) {} }
+          // A final requestVideoFrameCallback is not guaranteed when the last frame
+          // is reached. Watch the media clock independently so the recorder always
+          // receives its stop signal at the selected clip's real end.
+          if (proj.isRealVideo) {
+            endWatchdog = setInterval(() => {
+              if (settled || !recorder || recorder.state !== 'recording') return;
+              if (sourceVideo.ended || sourceVideo.currentTime >= sourceEndTime - 0.08) {
+                clearInterval(endWatchdog);
+                endWatchdog = 0;
+                try { recorder.stop(); } catch (stopError) { finish(false, 'Could not finalize the video file. Please retry.'); }
+              }
+            }, 200);
+          }
           showToast(proj.videoMode === 'full' ? 'Recording the complete Full Video with original audio and selected edits…' : (proj.brollEnabled ? `Recording Short #${idx + 1} with optional B-Roll effect...` : `Recording Short #${idx + 1} with original audio...`));
           if (proj.isRealVideo && typeof sourceVideo.requestVideoFrameCallback === 'function') {
             videoFrameCallbackId = sourceVideo.requestVideoFrameCallback(tick);
