@@ -1076,9 +1076,8 @@
       const signature=JSON.stringify(clean);
       if(manoProjectSignatures.get(p.id)!==signature){await new Promise((resolve,reject)=>{const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put({id:p.id,project:clean,savedAt:Date.now()});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});manoProjectSignatures.set(p.id,signature);}
       if(videoBlob&&!manoVideoSaved.has(p.id)){await new Promise((resolve,reject)=>{const tx=db.transaction('videos','readwrite');tx.objectStore('videos').put({id:p.id,blob:videoBlob});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});manoVideoSaved.add(p.id);}
-      const outputs=Array.isArray(p.completedExports)?p.completedExports:[],saved=manoExportCounts.get(p.id)||0;
-      for(let i=saved;i<outputs.length;i++){const item=outputs[i];if(!item?.blob)continue;await new Promise((resolve,reject)=>{const tx=db.transaction('exports','readwrite');tx.objectStore('exports').put({key:p.id+':'+i,projectId:p.id,index:i,item});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
-      if(outputs.length>saved)manoExportCounts.set(p.id,outputs.length);
+      const outputs=Array.isArray(p.completedExports)?p.completedExports:[];let saved=manoExportCounts.get(p.id)||0;
+      for(let i=saved;i<outputs.length;i++){const item=outputs[i];if(!item?.blob)continue;if(item.downloadPending)break;await new Promise((resolve,reject)=>{const tx=db.transaction('exports','readwrite');tx.objectStore('exports').put({key:p.id+':'+i,projectId:p.id,index:i,item});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});saved=i+1;manoExportCounts.set(p.id,saved);}
     }
     async function saveAllProjectsToLibrary(){if(manoSaveBusy||!state.projects?.length)return;manoSaveBusy=true;try{for(const p of state.projects)await saveProjectToLibrary(p);const el=document.getElementById('projectLibrarySaveStatus');if(el)el.textContent='All projects saved on this device';}catch(e){console.warn('Project autosave:',e);const el=document.getElementById('projectLibrarySaveStatus');if(el)el.textContent='Local save issue: '+(e?.message||'storage unavailable');}finally{manoSaveBusy=false;}}
     async function restoreProjectsFromLibrary(){
@@ -4205,16 +4204,23 @@
             if (!blob.size) { finish(false, 'Export produced an empty video. Please retry.'); return; }
             const url = URL.createObjectURL(blob);
             proj.completedExports = Array.isArray(proj.completedExports) ? proj.completedExports : [];
-            proj.completedExports.push({name: proj.videoMode==='full' ? 'ManoClipTool_Full_Video_'+quality+'.webm' : 'ManoClipTool_Short_'+(idx+1)+'_'+quality+'.webm', blob, type: blob.type||'video/webm', size: blob.size, createdAt: Date.now(), mode: proj.videoMode||'short', clipIndex: idx});
-            renderProjectsGrid(); saveAllProjectsToLibrary();
+            const exportItem = {name: proj.videoMode==='full' ? 'ManoClipTool_Full_Video_'+quality+'.webm' : 'ManoClipTool_Short_'+(idx+1)+'_'+quality+'.webm', blob, type: blob.type||'video/webm', size: blob.size, createdAt: Date.now(), mode: proj.videoMode||'short', clipIndex: idx, downloadPending: true};
+            proj.completedExports.push(exportItem);
+            // Start the computer download before asking IndexedDB to write a second copy
+            // of this potentially very large video Blob. This reduces disk/memory contention.
             const a = document.createElement('a');
             a.href = url;
             a.download = proj.videoMode==='full' ? `ManoClipTool_Full_Video_${quality}.webm` : `ManoClipTool_Short_${idx + 1}_${quality}.webm`;
+            a.style.display = 'none';
             document.body.appendChild(a);
             a.click();
             a.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 60000);
-            finish(true, proj.videoMode==='full' ? 'Full Video exported with its audio track.' : `Short #${idx + 1} downloaded with its own audio track.`);
+            renderProjectsGrid();
+            // Keep the Blob URL alive while Chrome finishes writing the download.
+            setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
+            // Persist the Gallery copy later, rather than competing with Chrome's download.
+            setTimeout(() => { exportItem.downloadPending = false; saveAllProjectsToLibrary(); }, 5 * 60 * 1000);
+            finish(true, proj.videoMode==='full' ? 'Full Video download started; Gallery backup will save shortly.' : `Short #${idx + 1} download started; Gallery backup will save shortly.`);
           };
 
           const drawCover = (source, cutaway = false) => {
