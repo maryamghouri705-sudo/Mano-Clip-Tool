@@ -2084,9 +2084,25 @@
         const saved=JSON.parse(localStorage.getItem(key)||'null');
         if(!saved || saved.version!==1 || !saved.values) return false;
         Object.entries(saved.values).forEach(([id,value])=>{const el=document.getElementById(id);if(el) el.value=value;});
-        const effects=Array.isArray(saved.values.effects)?saved.values.effects:(saved.values.effect&&saved.values.effect!=='none'?[saved.values.effect]:[]);
-        document.querySelectorAll('[data-video-effect]').forEach(b=>{const a=effects.includes(b.dataset.videoEffect)||(b.dataset.videoEffect==='none'&&!effects.length);b.classList.toggle('selected',a);b.classList.toggle('border-violet-400/60',a&&b.dataset.videoEffect!=='none');b.classList.toggle('bg-violet-500/15',a&&b.dataset.videoEffect!=='none');});
-        document.querySelectorAll('[data-full-effect]').forEach(b=>{const a=effects.includes(b.dataset.fullEffect)||(b.dataset.fullEffect==='none'&&!effects.length);b.classList.toggle('border-cyan-400/60',a);b.classList.toggle('bg-cyan-500/15',a);b.classList.toggle('border-white/10',!a);});
+        const savedEffects=Array.isArray(saved.values.effects)?saved.values.effects:(saved.values.effect&&saved.values.effect!=='none'?[saved.values.effect]:[]);
+        // Normalize older autosaves that may contain several stacked filters.
+        const savedEffect=saved.values.effect&&saved.values.effect!=='none'
+          ? saved.values.effect : (savedEffects.at(-1)||'none');
+        const effects=savedEffect==='none'?[]:[savedEffect];
+        document.querySelectorAll('[data-video-effect]').forEach(b=>{
+          const active=b.dataset.videoEffect===savedEffect;
+          b.classList.toggle('selected',active);
+          b.classList.toggle('border-violet-400/60',active&&savedEffect!=='none');
+          b.classList.toggle('bg-violet-500/15',active&&savedEffect!=='none');
+          b.classList.toggle('border-white/10',!active);
+          if(active&&savedEffect==='none') b.classList.add('border-cyan-400/60','bg-cyan-500/15');
+        });
+        document.querySelectorAll('[data-full-effect]').forEach(b=>{
+          const active=b.dataset.fullEffect===savedEffect;
+          b.classList.toggle('border-cyan-400/60',active);
+          b.classList.toggle('bg-cyan-500/15',active);
+          b.classList.toggle('border-white/10',!active);
+        });
         const p=project;
         p.editSettings={...(p.editSettings||{}),brightness:Number(saved.values.brightnessEdit??100),contrast:Number(saved.values.contrastEdit??100),saturation:Number(saved.values.saturationEdit??100),warmth:Number(saved.values.warmthEdit??0),effect:effects.at(-1)||'none',effects};
         p.effectTuning={strength:Number(saved.values.effectStrength??100),light:Number(saved.values.effectLight??100),contrast:Number(saved.values.effectContrast??100),color:Number(saved.values.effectColor??100),warmth:Number(saved.values.effectWarmth??0)};
