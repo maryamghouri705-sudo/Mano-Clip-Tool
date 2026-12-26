@@ -584,7 +584,7 @@
         <!-- GENERATED SHORT VIDEO FRAME -->
         <div class="sapphire-card rounded-xl p-2 flex flex-col gap-1.5 min-w-0 min-h-0 overflow-hidden">
           <div class="flex items-center justify-between shrink-0">
-            <span class="text-xs font-extrabold text-white">Selected Short Preview</span>
+            <span id="selectedPreviewTitle" class="text-xs font-extrabold text-white">Selected Short Preview</span>
             <span id="shortsBadgeCount" class="px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 text-[10px] font-bold">0 Clips</span>
             <span id="selectedShortTiming" class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[9px] font-bold">Select a Short</span>
           </div>
@@ -596,7 +596,7 @@
             </div>
           </div>
           <div class="w-full mt-1 rounded-lg bg-[#080d1a] border border-emerald-400/20 px-2 py-1.5 space-y-1">
-            <div class="flex items-center justify-between text-[9px] font-mono text-slate-400"><span>SHORT TIMELINE</span><span id="shortTimelineReadout">0:00 / 0:00</span></div>
+            <div class="flex items-center justify-between text-[9px] font-mono text-slate-400"><span id="shortTimelineTitle">SHORT TIMELINE</span><span id="shortTimelineReadout">0:00 / 0:00</span></div>
             <input id="shortTimelineSlider" type="range" min="0" max="100" value="0" oninput="seekShortTimeline(this.value)" class="w-full accent-emerald-400 h-1.5 cursor-pointer" aria-label="Seek selected short" />
             <div class="flex justify-between text-[8px] font-mono text-slate-500"><span>0:00</span><span id="shortTimelineEnd">0:00</span></div>
             <button id="shortTimelinePlayBtn" type="button" onclick="toggleSelectedShortPlayback()" class="w-full rounded-md border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/20">▶ Play Short</button>
@@ -637,11 +637,11 @@
 
           <!-- Ruler Timestamps matching Capture 2 -->
           <div class="flex justify-between text-[8px] leading-none font-mono text-slate-500 px-1">
-            <span>00:00.0</span>
-            <span>10:00.0</span>
-            <span>20:00.0</span>
-            <span>30:00.0</span>
-            <span>40:00.0</span>
+            <span id="originalTimelineStart">0:00</span>
+            <span id="originalTimelineQuarter">0:00</span>
+            <span id="originalTimelineHalf">0:00</span>
+            <span id="originalTimelineThreeQuarter">0:00</span>
+            <span id="originalTimelineEnd">0:00</span>
           </div>
 
           <!-- Interactive Track -->
@@ -2491,7 +2491,7 @@
         const pill = document.getElementById(stage.id);
         if (!pill) return;
         const pendingVideo = stage.key === 'video' && Number.isFinite(state.pendingUploadProgress);
-        const done = pendingVideo ? false : (stage.key === 'fullVideo' ? (!!workflow.fullVideo && Number(workflow.progress?.fullVideo) >= 100) : (!!workflow[stage.key] || Number(workflow.progress?.[stage.key]) >= 100));
+        const done = pendingVideo ? false : (stage.key === 'fullVideo' ? (!!workflow.fullVideo && !!workflow.fullVideoExported) : (!!workflow[stage.key] || Number(workflow.progress?.[stage.key]) >= 100));
         const active = !done && (
           index === 0 ||
           (index === 1 && workflow.video && (proj.videoMode||'short')==='short') ||
@@ -2982,15 +2982,17 @@
       state.selectedClipIdx=0;
       const w=ensureWorkflowState(proj);
       w.clips=false; w.progress.clips=0;
-      w.fullVideo=true; w.progress.fullVideo=0;
+      w.fullVideo=true; w.progress.fullVideo=0; w.fullVideoExported=false;
       w.edit=false; w.progress.edit=0;
       w.broll=false; w.progress.broll=0;
       w.render=false; w.progress.render=0; w.rendering=false;
       w.stage=2;
       updateEditingTextPreview();
       renderViralShortsPanel();
+      renderTimelineClips();
+      await selectViralClip(0,false);
       updateWorkflowProgress();
-      showToast('Full Video selected ✓ The complete uploaded video is ready for shared Editing.',7000);
+      showToast('Full Video selected ✓ The complete video is now loaded in the Full Video preview and shared Editing is ready.',7000);
     }
 
     async function startViralClippingEngine() {
@@ -3205,6 +3207,7 @@
 
       const clip = proj.clips[idx] || proj.clips[0];
       const bounds = getSelectedClipBounds(clip);
+      const isFullVideo = proj.videoMode === 'full';
       const clipKey = proj.id + ':' + idx + ':' + bounds.start + ':' + bounds.end;
 
       if (placeholder) placeholder.classList.add('hidden');
@@ -3231,8 +3234,14 @@
           const n = Math.max(0, Math.floor(value));
           return String(Math.floor(n / 60)).padStart(2,'0') + ':' + String(n % 60).padStart(2,'0');
         };
-        timing.textContent = 'SHORT ' + (idx + 1) + ' · ' + fmt(bounds.duration) + ' · ' + fmt(bounds.start) + '–' + fmt(bounds.end);
+        timing.textContent = isFullVideo
+          ? 'FULL VIDEO · ' + fmt(bounds.duration)
+          : 'SHORT ' + (idx + 1) + ' · ' + fmt(bounds.duration) + ' · ' + fmt(bounds.start) + '–' + fmt(bounds.end);
       }
+      const previewTitle = document.getElementById('selectedPreviewTitle');
+      const timelineTitle = document.getElementById('shortTimelineTitle');
+      if (previewTitle) previewTitle.textContent = isFullVideo ? 'Full Video Preview' : 'Selected Short Preview';
+      if (timelineTitle) timelineTitle.textContent = isFullVideo ? 'FULL VIDEO TIMELINE' : 'SHORT TIMELINE';
       const shortEnd = document.getElementById('shortTimelineEnd');
       const shortReadout = document.getElementById('shortTimelineReadout');
       const shortSlider = document.getElementById('shortTimelineSlider');
@@ -3256,8 +3265,9 @@
       const button = document.getElementById('shortTimelinePlayBtn');
       if (!button) return;
       const playing = !!preview && !preview.paused && !preview.ended;
-      button.textContent = playing ? '❚❚ Pause Short' : '▶ Play Short';
-      button.setAttribute('aria-label', playing ? 'Pause selected short' : 'Play selected short');
+      const isFullVideo = getActiveProject()?.videoMode === 'full';
+      button.textContent = playing ? (isFullVideo ? '❚❚ Pause Full Video' : '❚❚ Pause Short') : (isFullVideo ? '▶ Play Full Video' : '▶ Play Short');
+      button.setAttribute('aria-label', playing ? (isFullVideo ? 'Pause full video' : 'Pause selected short') : (isFullVideo ? 'Play full video' : 'Play selected short'));
     }
 
     async function toggleSelectedShortPlayback() {
@@ -3294,7 +3304,7 @@
       updateSelectedClipVideoPreview(idx);
       const proj = getActiveProject();
       const clip = proj.clips[idx] || proj.clips[0];
-      document.getElementById('timelineStatusLabel').textContent = `Clip #${idx + 1} (${clip.score}% AI Score)`;
+      document.getElementById('timelineStatusLabel').textContent = proj.videoMode === 'full' ? 'Full Video · ' + formatTime(getSelectedClipBounds(clip).duration) : `Clip #${idx + 1} (${clip.score}% AI Score)`;
 
       if (proj.isRealVideo) {
         // Keep the original Player untouched. Play only the bounded clip preview
@@ -3372,7 +3382,9 @@
         btn.className = active
           ? 'flex-1 h-full rounded-lg emerald-cyan-btn text-slate-950 text-[11px] font-black px-2.5 flex items-center justify-between shadow cursor-pointer'
           : 'flex-1 h-full rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 text-[11px] font-semibold px-2.5 flex items-center justify-between cursor-pointer';
-        btn.innerHTML = `<span>Short #${idx + 1}</span><span>${clip.score}%</span>`;
+        btn.innerHTML = proj.videoMode === 'full'
+          ? `<span>Full Video</span><span>${formatTime(getSelectedClipBounds(clip).duration)}</span>`
+          : `<span>Short #${idx + 1}</span><span>${clip.score}%</span>`;
         btn.style.flex = '0 0 ' + (100 / Math.max(1, proj.clips.length) * (state.timelineZoom || 2) / 2) + '%';
         track.appendChild(btn);
       });
@@ -3896,7 +3908,7 @@
             proj.clips.every((_, clipIndex) => shortDownloadState[clipIndex]?.status === 'done');
           workflow.render = allRendered;
           if (allRendered) workflow.progress.render = 100;
-          if (proj.videoMode === 'full' && success) workflow.progress.fullVideo = 100;
+          if (proj.videoMode === 'full' && success) { workflow.progress.fullVideo = 100; workflow.fullVideoExported = true; }
           workflow.rendering = false;
           workflow.renderError = !success;
           updateWorkflowProgress();
@@ -4186,7 +4198,7 @@
               const renderPct = Math.min(99, Math.floor(((idx + pct / 100) / Math.max(1, proj.clips.length)) * 100));
               setWorkflowStageProgress(proj, 'render', renderPct);
               if (proj.videoMode === 'full') {
-                proj.workflow.progress.fullVideo = pct;
+                proj.workflow.progress.fullVideo = Math.min(99,pct);
                 updateWorkflowProgress();
               }
               updateShortDownloadUI(idx, { status: 'working', phase: proj.videoMode === 'full' ? 'Rendering complete video…' : 'Creating video file…', percent: pct, elapsed, duration });
