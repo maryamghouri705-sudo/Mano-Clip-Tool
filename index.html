@@ -2166,18 +2166,50 @@
       updateFullVideoEditing();
     }
 
-    function getSelectedVideoEffects(){return Array.from(document.querySelectorAll('[data-video-effect].selected')).map(b=>b.dataset.videoEffect).filter(x=>x&&x!=='none');}
+    function getSelectedVideoEffects(){
+      // The gallery is a single-choice filter selector: exactly one look is active.
+      const selected=Array.from(document.querySelectorAll('[data-video-effect].selected'))
+        .map(b=>b.dataset.videoEffect).find(x=>x&&x!=='none');
+      return selected ? [selected] : [];
+    }
     function selectSharedVideoEffect(effect){
-      const buttons=Array.from(document.querySelectorAll('[data-video-effect]')),target=buttons.find(b=>b.dataset.videoEffect===effect);if(!target)return;
-      // Choosing a gallery effect must leave Original-only comparison mode so the effect is visible.
-      if(originalVideoPreviewMode){originalVideoPreviewMode=false;const originalButton=document.getElementById('originalVideoToggle');if(originalButton){originalButton.textContent='Show Original Video';originalButton.setAttribute('aria-pressed','false');originalButton.classList.remove('bg-emerald-500/25','border-emerald-300');}}
-      if(effect==='none')buttons.forEach(b=>b.classList.remove('selected','border-violet-400/60','bg-violet-500/15'));
-      else{target.classList.toggle('selected');target.classList.toggle('border-violet-400/60',target.classList.contains('selected'));target.classList.toggle('bg-violet-500/15',target.classList.contains('selected'));}
-      const selected=getSelectedVideoEffects();
-      buttons.filter(b=>b.dataset.videoEffect==='none').forEach(b=>b.classList.toggle('selected',!selected.length));
-      document.querySelectorAll('[data-full-effect]').forEach(b=>{const active=selected.includes(b.dataset.fullEffect)||(b.dataset.fullEffect==='none'&&!selected.length);b.classList.toggle('border-cyan-400/60',active);b.classList.toggle('bg-cyan-500/15',active);b.classList.toggle('border-white/10',!active);});
-      const p=getActiveProject();if(p){p.editSettings={...(p.editSettings||{}),effects:selected,effect:selected.at(-1)||'none'};p.fullVideoEditSettings={...(p.fullVideoEditSettings||{}),effects:selected,effect:selected.at(-1)||'none'};}
-      updateEditingTextPreview();updateFullVideoEditing();saveEditingAutosave(p);
+      const buttons=Array.from(document.querySelectorAll('[data-video-effect]'));
+      const target=buttons.find(b=>b.dataset.videoEffect===effect);
+      if(!target)return;
+      // A newly chosen look replaces the previous one; filters must never stack
+      // accidentally and wash the picture into a pale/white shade.
+      if(originalVideoPreviewMode){
+        originalVideoPreviewMode=false;
+        const originalButton=document.getElementById('originalVideoToggle');
+        if(originalButton){
+          originalButton.textContent='Show Original Video';
+          originalButton.setAttribute('aria-pressed','false');
+          originalButton.classList.remove('bg-emerald-500/25','border-emerald-300');
+        }
+      }
+      buttons.forEach(button=>{
+        const active=button===target;
+        button.classList.toggle('selected',active);
+        button.classList.toggle('border-violet-400/60',active&&effect!=='none');
+        button.classList.toggle('bg-violet-500/15',active&&effect!=='none');
+        button.classList.toggle('border-white/10',!active);
+        if(active&&effect==='none') button.classList.add('border-cyan-400/60','bg-cyan-500/15');
+      });
+      const selected=effect==='none'?[]:[effect];
+      document.querySelectorAll('[data-full-effect]').forEach(button=>{
+        const active=button.dataset.fullEffect===effect;
+        button.classList.toggle('border-cyan-400/60',active);
+        button.classList.toggle('bg-cyan-500/15',active);
+        button.classList.toggle('border-white/10',!active);
+      });
+      const p=getActiveProject();
+      if(p){
+        p.editSettings={...(p.editSettings||{}),effects:selected,effect:selected[0]||'none'};
+        p.fullVideoEditSettings={...(p.fullVideoEditSettings||{}),effects:selected,effect:selected[0]||'none'};
+      }
+      updateEditingTextPreview();
+      updateFullVideoEditing();
+      saveEditingAutosave(p);
     }
 
     function updateEffectTuning() {
