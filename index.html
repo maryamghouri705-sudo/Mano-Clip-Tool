@@ -547,8 +547,11 @@
                 <div id="loaderHeadline" class="text-xs font-extrabold text-white">Detecting Viral Hooks...</div>
                 <div id="loaderSubtext" class="text-[10px] text-emerald-300">Syncing English Captions</div>
               </div>
+              <div class="w-full flex items-center justify-between text-[10px] font-mono text-slate-300">
+                <span id="loaderTimer">00:00</span><span id="loaderPercent">0%</span>
+              </div>
               <div class="w-full h-2 bg-white/10 rounded-full overflow-hidden">
-                <div id="loaderProgressFill" class="h-full emerald-cyan-btn transition-all duration-300" style="width: 20%"></div>
+                <div id="loaderProgressFill" class="h-full emerald-cyan-btn transition-all duration-300" style="width: 0%"></div>
               </div>
             </div>
           </div>
@@ -2953,17 +2956,47 @@
       if (!proj.isRealVideo || !proj.videoUrl) { showToast('Please upload an MP4 or MOV video first.'); return; }
       const video=document.getElementById('realVideoElement');
       if (!video) { showToast('The uploaded video player is not ready.'); return; }
+      const loader=document.getElementById('clippingLoaderOverlay');
+      const loaderFill=document.getElementById('loaderProgressFill');
+      const loaderHead=document.getElementById('loaderHeadline');
+      const loaderSub=document.getElementById('loaderSubtext');
+      const loaderTimer=document.getElementById('loaderTimer');
+      const loaderPercent=document.getElementById('loaderPercent');
+      const fullLoadStarted=Date.now();
+      let fullLoadTimer=null;
+      const setFullLoadProgress=(pct,heading,detail)=>{
+        const value=Math.max(0,Math.min(100,Math.round(pct)));
+        if(loaderFill)loaderFill.style.width=value+'%';
+        if(loaderPercent)loaderPercent.textContent=value+'%';
+        if(loaderHead&&heading)loaderHead.textContent=heading;
+        if(loaderSub&&detail)loaderSub.textContent=detail;
+      };
+      const stopFullLoadScreen=()=>{
+        if(fullLoadTimer){clearInterval(fullLoadTimer);fullLoadTimer=null;}
+        if(loader)loader.classList.add('hidden');
+      };
+      if(loader){
+        loader.classList.remove('hidden');
+        setFullLoadProgress(5,'Preparing Full Video…','Checking the uploaded original video');
+        if(loaderTimer)loaderTimer.textContent='00:00';
+        fullLoadTimer=setInterval(()=>{
+          const seconds=Math.floor((Date.now()-fullLoadStarted)/1000);
+          if(loaderTimer)loaderTimer.textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+        },250);
+      }
       if (!Number.isFinite(video.duration) || video.duration<=0) {
         try {
+          setFullLoadProgress(15,'Reading video information…','Loading the full video duration');
           await new Promise((resolve,reject)=>{
             const timer=setTimeout(()=>reject(new Error('Video metadata is still loading. Please wait and try again.')),15000);
             video.addEventListener('loadedmetadata',()=>{clearTimeout(timer);resolve();},{once:true});
             video.addEventListener('error',()=>{clearTimeout(timer);reject(new Error('Could not read the uploaded video duration.'));},{once:true});
             if(Number.isFinite(video.duration)&&video.duration>0){clearTimeout(timer);resolve();}
           });
-        } catch(err) { showToast(err.message||'Could not prepare Full Video mode.',7000); return; }
+        } catch(err) { stopFullLoadScreen(); showToast(err.message||'Could not prepare Full Video mode.',7000); return; }
       }
-      if (!Number.isFinite(video.duration) || video.duration<=0) { showToast('The full video duration is not available yet.'); return; }
+      if (!Number.isFinite(video.duration) || video.duration<=0) { stopFullLoadScreen(); showToast('The full video duration is not available yet.'); return; }
+      setFullLoadProgress(30,'Opening Full Video workspace…','Preparing the landscape preview and full-length timeline');
       if (!video.paused) video.pause();
       if (typeof stopPlayerSeekFrameSync==='function') stopPlayerSeekFrameSync(video);
       state.isPlaying=false; updatePlaybackIcons(); audioEngine.stopAll();
@@ -2984,6 +3017,7 @@
       updateEditingTextPreview();
       renderViralShortsPanel();
       renderTimelineClips();
+      setFullLoadProgress(55,'Loading Full Video preview…','Preparing the complete video player');
       await selectViralClip(0,false);
       // Re-apply the exact shared editor filter after the Full Video preview
       // switches its source. This prevents mode changes from altering the look.
@@ -2993,6 +3027,7 @@
       const fullPreview = document.getElementById('selectedClipVideoElement');
       const fullPlaceholder = document.getElementById('selectedClipVideoPlaceholder');
       try {
+        setFullLoadProgress(72,'Loading full video…','Waiting for the complete video preview');
         if (!fullPreview) throw new Error('Full Video preview panel is missing.');
         if (fullPreview.readyState < 1 || !Number.isFinite(fullPreview.duration) || fullPreview.duration <= 0) {
           await new Promise((resolve,reject) => {
@@ -3010,6 +3045,7 @@
           });
         }
         if (!Number.isFinite(fullPreview.duration) || fullPreview.duration <= 0) throw new Error('Full Video duration is unavailable.');
+        setFullLoadProgress(90,'Building Full Video timeline…','Synchronizing the timeline with the original duration');
         fullPreview.dataset.clipStart = '0';
         fullPreview.dataset.clipEnd = String(fullPreview.duration);
         fullPreview.currentTime = 0;
@@ -3025,8 +3061,12 @@
         if (fullPlaceholder) fullPlaceholder.classList.add('hidden');
         updateShortTimelinePlayButton();
         updateWorkflowProgress();
+        setFullLoadProgress(100,'Full Video is ready ✓','The complete video and its timeline are ready');
+        await new Promise(resolve=>setTimeout(resolve,650));
+        stopFullLoadScreen();
         showToast('Full Video preview loaded ✓ Complete video timeline is ready. Press Play Full Video to check playback.',7000);
       } catch (err) {
+        stopFullLoadScreen();
         const w = ensureWorkflowState(proj);
         w.fullVideo = false;
         w.progress.fullVideo = 0;
