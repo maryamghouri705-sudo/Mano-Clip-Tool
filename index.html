@@ -2110,11 +2110,9 @@
       if (p?.videoMode === 'full') {
         const shared=p.editSettings||{};
         p.fullVideoEditSettings={...(p.fullVideoEditSettings||{}),brightness:Number(document.getElementById('brightnessEdit')?.value??shared.brightness??100),contrast:Number(document.getElementById('contrastEdit')?.value??shared.contrast??100),saturation:Number(document.getElementById('saturationEdit')?.value??shared.saturation??100),warmth:Number(document.getElementById('warmthEdit')?.value??shared.warmth??0),effects:getSelectedVideoEffects(),effect:getSelectedVideoEffects().at(-1)||'none',overlayText:(document.getElementById('overlayText')?.value||'').trim().slice(0,180),overlayLanguage:document.getElementById('overlayLanguage')?.value||'en',overlayPosition:document.getElementById('overlayPosition')?.value||'bottom'};
+        // The shared preview function is the single source of truth for the
+        // selected gallery effect and all tuning controls in both video modes.
         updateEditingTextPreview();
-        // Keep the same selected gallery look on both Full Video and Short previews.
-        const sourcePreview = document.getElementById('realVideoElement');
-        const shortPreview = document.getElementById('selectedClipVideoElement');
-        if (sourcePreview && shortPreview) sourcePreview.style.filter = shortPreview.style.filter || 'none';
         return;
       }
       const read = (id, fallback) => Number(document.getElementById(id)?.value ?? fallback);
@@ -2996,6 +2994,9 @@
       renderViralShortsPanel();
       renderTimelineClips();
       await selectViralClip(0,false);
+      // Re-apply the exact shared editor filter after the Full Video preview
+      // switches its source. This prevents mode changes from altering the look.
+      updateEditingTextPreview();
       // Do not report Full Video as ready until its dedicated preview has loaded
       // the complete source and its timeline can read the real media duration.
       const fullPreview = document.getElementById('selectedClipVideoElement');
