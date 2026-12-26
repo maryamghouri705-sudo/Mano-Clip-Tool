@@ -1164,9 +1164,34 @@
         const status=projectProgressLabel(p),w=p.workflow||{},keys=['video','clips','fullVideo','edit','broll','render'],stage=Math.max(0,Math.min(5,Number(w.stage||0))),percent=w.render?100:Math.max(0,Math.min(99,Number(w.progress?.[keys[stage]]||0))),outputs=Array.isArray(p.completedExports)?p.completedExports:[];
         const thumb=p.thumbnailDataUrl?'<img src="'+p.thumbnailDataUrl+'" alt="Video thumbnail" class="absolute inset-0 w-full h-full object-cover">':'<div class="w-20 h-28 rounded-xl bg-gradient-to-b from-cyan-500/25 to-emerald-500/20 border border-white/15 flex items-center justify-center text-white text-xs font-black">'+(p.isRealVideo?'VIDEO':'MANO AI')+'</div>';
         const buttons=outputs.map((o,i)=>'<button type="button" onclick="downloadSavedProjectExport(\''+p.id+'\','+i+',event)" class="mt-1 mr-1 px-2 py-1 rounded bg-emerald-500/15 border border-emerald-400/30 text-[9px] text-emerald-200">Download '+(i+1)+'</button>').join('');
-        card.innerHTML='<div class="relative aspect-[16/10] rounded-2xl overflow-hidden bg-slate-900 border border-cyan-500/20 flex items-center justify-center">'+thumb+'<span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/75 text-[10px] text-white">'+(p.aspect||'9:16')+'</span><button type="button" onclick="deleteProject(event, \''+p.id+'\')" class="absolute top-2 right-2 z-20 w-8 h-8 rounded-full bg-rose-600 text-white">✕</button><span class="absolute bottom-2 left-2 px-2 py-1 rounded bg-black/85 text-[9px] text-cyan-100">'+status+'</span><span class="absolute bottom-2 right-2 px-2 py-1 rounded bg-black/85 text-[10px] text-white">'+(p.duration||'—')+'</span></div><div class="h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-emerald-400" style="width:'+percent+'%"></div></div><div class="text-center"><div class="text-sm font-bold text-slate-200">'+(p.code||'')+'</div><div class="text-[11px] text-slate-500">'+(p.subtitle||p.title||'Untitled Project')+'</div><div class="text-[9px] text-emerald-300">'+(outputs.length?outputs.length+' completed export(s) saved':'Autosave enabled')+'</div>'+buttons+'</div>';grid.appendChild(card);
+        card.innerHTML='<div class="relative aspect-[16/10] rounded-2xl overflow-hidden bg-slate-900 border border-cyan-500/20 flex items-center justify-center">'+thumb+'<span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/75 text-[10px] text-white">'+(p.aspect||'9:16')+'</span><button type="button" onclick="deleteProject(event, \''+p.id+'\')" class="absolute top-2 right-2 z-20 w-8 h-8 rounded-full bg-rose-600 text-white">✕</button><span class="absolute bottom-2 left-2 px-2 py-1 rounded bg-black/85 text-[9px] text-cyan-100">'+status+'</span><span class="absolute bottom-2 right-2 px-2 py-1 rounded bg-black/85 text-[10px] text-white">'+(p.duration||'—')+'</span></div><div class="h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-emerald-400" style="width:'+percent+'%"></div></div><div class="text-center"><div class="text-sm font-bold text-slate-200">'+(p.code||'')+'</div><div class="text-[11px] text-slate-500">'+(p.subtitle||p.title||'Untitled Project')+'</div><div class="text-[9px] text-emerald-300">'+(outputs.length?outputs.length+' completed export(s) saved':'Autosave enabled')+'</div>'+buttons+'</div>';
+        const savedShorts=Array.isArray(p.shortClipsCache)&&p.videoMode==='full'?p.shortClipsCache:(Array.isArray(p.clips)?p.clips:[]);
+        const shortList=savedShorts.filter(c=>c&&c.id!=='full-video-source');
+        if(shortList.length){
+          const section=document.createElement('div');section.className='mt-2 p-3 rounded-xl bg-slate-900/80 border border-cyan-500/20 space-y-2';
+          const heading=document.createElement('div');heading.className='flex items-center justify-between text-[10px] font-extrabold text-cyan-200';heading.textContent='✂ SHORT CLIPS';
+          const total=document.createElement('span');total.className='text-slate-400 font-semibold';total.textContent=shortList.length+' ready';heading.appendChild(total);section.appendChild(heading);
+          shortList.forEach((clip,idx)=>{const item=document.createElement('button');item.type='button';item.className='w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-white/5 hover:bg-cyan-500/15 border border-white/5 text-left';item.onclick=(event)=>{event.preventDefault();event.stopPropagation();openProjectShortClip(p.id,idx);};
+            const label=document.createElement('span');label.className='min-w-0 text-[10px] font-semibold text-slate-200 truncate';label.textContent='▶ Short '+(idx+1)+' · '+String(clip.hook||clip.title||'AI selected clip');
+            const time=document.createElement('span');time.className='shrink-0 text-[9px] font-mono text-cyan-300';time.textContent=String(clip.duration||'Ready');item.append(label,time);section.appendChild(item);});
+          card.appendChild(section);
+        }
+        grid.appendChild(card);
       });
     }
+    function openProjectShortClip(projectId, clipIndex) {
+      const project=state.projects.find(item=>item.id===projectId);if(!project)return;
+      openStudioForProject(projectId,false);
+      const active=getActiveProject();if(!active)return;
+      if(active.videoMode==='full'&&Array.isArray(active.shortClipsCache))active.clips=active.shortClipsCache.slice();
+      active.videoMode='short';
+      const clips=Array.isArray(active.clips)?active.clips:[];
+      if(!clips[clipIndex]){showToast('This saved Short is no longer available.');return;}
+      state.selectedClipIdx=clipIndex;
+      renderViralShortsPanel();renderTimelineClips();
+      selectViralClip(clipIndex,false);
+    }
+
     function deleteProject(event, projectId) {
       if (event) {
         event.preventDefault();
