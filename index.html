@@ -3239,8 +3239,9 @@
       const placeholder = document.getElementById('selectedClipVideoPlaceholder');
       const timing = document.getElementById('selectedShortTiming');
       const isFullVideo = proj?.videoMode === 'full';
-      const previewClips = isFullVideo && Array.isArray(proj.shortClipsCache) && proj.shortClipsCache.length ? proj.shortClipsCache : proj?.clips;
-      const previewIdx = isFullVideo ? (state.selectedShortPreviewIdx || 0) : idx;
+      // Full Video preview uses the complete-video clip, never a cached Short.
+      const previewClips = proj?.clips;
+      const previewIdx = idx;
       if (!preview || !proj || !proj.isRealVideo || !proj.videoUrl || !previewClips?.length) {
         if (preview) { preview.pause(); preview.removeAttribute('src'); preview.load(); }
         if (placeholder) placeholder.classList.remove('hidden');
@@ -3252,7 +3253,18 @@
       const bounds = getSelectedClipBounds(clip);
       const previewFrame = document.getElementById('selectedClipPreviewFrame');
       if (previewFrame) {
-        {
+        if (isFullVideo) {
+          previewFrame.style.width = '100%';
+          previewFrame.style.minWidth = '0';
+          previewFrame.style.maxWidth = '720px';
+          previewFrame.style.height = 'min(42vh, 420px)';
+          previewFrame.style.minHeight = '220px';
+          previewFrame.style.maxHeight = '420px';
+          previewFrame.style.aspectRatio = '16 / 9';
+          previewFrame.style.borderColor = 'rgba(34,211,238,.65)';
+          preview.style.objectFit = 'contain';
+          preview.style.objectPosition = 'center';
+        } else {
           previewFrame.style.width = '130px';
           previewFrame.style.minWidth = '130px';
           previewFrame.style.maxWidth = '130px';
@@ -3260,10 +3272,15 @@
           previewFrame.style.minHeight = '231px';
           previewFrame.style.maxHeight = '231px';
           previewFrame.style.aspectRatio = '9 / 16';
+          previewFrame.style.borderColor = 'rgba(52,211,153,.65)';
           preview.style.objectFit = 'cover';
           preview.style.objectPosition = 'center';
         }
       }
+      const previewTitle = document.getElementById('selectedPreviewTitle');
+      const timelineTitle = document.getElementById('shortTimelineTitle');
+      if (previewTitle) previewTitle.textContent = isFullVideo ? 'Full Video Preview' : 'Selected Short Preview';
+      if (timelineTitle) timelineTitle.textContent = isFullVideo ? 'FULL VIDEO TIMELINE' : 'SHORT TIMELINE';
       const clipKey = proj.id + ':' + (isFullVideo ? 'gallery-short-' + previewIdx : previewIdx) + ':' + bounds.start + ':' + bounds.end;
 
       if (placeholder) placeholder.classList.add('hidden');
