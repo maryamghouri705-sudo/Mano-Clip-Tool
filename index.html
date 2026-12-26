@@ -597,7 +597,7 @@
           </div>
           <div class="w-full mt-1 rounded-lg bg-[#080d1a] border border-emerald-400/20 px-2 py-1.5 space-y-1">
             <div class="flex items-center justify-between text-[9px] font-mono text-slate-400"><span id="shortTimelineTitle">SHORT TIMELINE</span><span id="shortTimelineReadout">0:00 / 0:00</span></div>
-            <input id="shortTimelineSlider" type="range" min="0" max="100" value="0" oninput="seekShortTimeline(this.value)" class="w-full accent-emerald-400 h-1.5 cursor-pointer" aria-label="Seek selected short" />
+            <input id="shortTimelineSlider" type="range" min="0" max="100" value="0" oninput="seekShortTimeline(this.value)" class="w-full accent-emerald-400 h-1.5 cursor-pointer" aria-label="Seek selected video timeline" />
             <div class="flex justify-between text-[8px] font-mono text-slate-500"><span>0:00</span><span id="shortTimelineEnd">0:00</span></div>
             <button id="shortTimelinePlayBtn" type="button" onclick="toggleSelectedShortPlayback()" class="w-full rounded-md border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/20">▶ Play Short</button>
           </div>
@@ -3282,6 +3282,23 @@
           preview.pause();
           try { preview.currentTime = limit; } catch (_) {}
         }
+        // Full Video follows the complete source duration; Short follows its own bounded clip.
+        const currentProject = getActiveProject();
+        const isFullTimeline = currentProject?.videoMode === 'full';
+        const timelineStart = isFullTimeline ? 0 : bounds.start;
+        const timelineDuration = isFullTimeline ? preview.duration : bounds.duration;
+        const elapsed = Math.max(0, Math.min(timelineDuration, preview.currentTime - timelineStart));
+        const slider = document.getElementById('shortTimelineSlider');
+        const readout = document.getElementById('shortTimelineReadout');
+        if (slider) slider.value = timelineDuration > 0 ? elapsed / timelineDuration * 100 : 0;
+        if (readout) readout.textContent = formatTime(elapsed) + ' / ' + formatTime(timelineDuration);
+        if (isFullTimeline && timelineDuration > 0) {
+          const workflow = ensureWorkflowState(currentProject);
+          if (!workflow.rendering && !workflow.fullVideoExported && !preview.paused) {
+            workflow.progress.fullVideo = Math.min(99, Math.floor(elapsed / timelineDuration * 100));
+            updateWorkflowProgress();
+          }
+        }
       };
       preview.dataset.clipStart = String(bounds.start);
       preview.dataset.clipEnd = String(bounds.end);
@@ -3320,8 +3337,9 @@
       if (!button) return;
       const playing = !!preview && !preview.paused && !preview.ended;
       const isFullVideo = getActiveProject()?.videoMode === 'full';
-      button.textContent = playing ? '❚❚ Pause Short' : '▶ Play Short';
-      button.setAttribute('aria-label', playing ? 'Pause selected short' : 'Play selected short');
+      const label = isFullVideo ? 'Full Video' : 'Short';
+      button.textContent = playing ? '❚❚ Pause ' + label : '▶ Play ' + label;
+      button.setAttribute('aria-label', (playing ? 'Pause ' : 'Play ') + (isFullVideo ? 'full video' : 'selected short'));
     }
 
     async function toggleSelectedShortPlayback() {
