@@ -588,7 +588,7 @@
             <span id="shortsBadgeCount" class="px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 text-[10px] font-bold">0 Clips</span>
             <span id="selectedShortTiming" class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[9px] font-bold">Select a Short</span>
           </div>
-          <div class="relative mx-auto rounded-xl overflow-hidden bg-black border-2 border-emerald-400/50 shadow-lg" style="display:block;flex:none;width:130px;min-width:130px;max-width:130px;height:231px;min-height:231px;max-height:231px;aspect-ratio:9/16;">
+          <div id="selectedClipPreviewFrame" class="relative mx-auto rounded-xl overflow-hidden bg-black border-2 border-emerald-400/50 shadow-lg" style="display:block;flex:none;width:130px;min-width:130px;max-width:130px;height:231px;min-height:231px;max-height:231px;aspect-ratio:9/16;">
             <video id="selectedClipVideoElement" class="bg-black" style="position:absolute;inset:0;display:block;width:100%;height:100%;min-width:100%;min-height:100%;max-width:none;max-height:none;object-fit:cover;object-position:center;transform:none;" playsinline muted controls></video>
             <div id="shortTextPreviewOverlay" class="hidden absolute left-[5%] w-[90%] z-10 rounded-md bg-black/65 px-2 py-1 text-center text-white text-[10px] font-bold pointer-events-none" style="top:82%;"></div>
             <div id="selectedClipVideoPlaceholder" class="absolute inset-0 flex items-center justify-center bg-[#080d1a] text-center p-4 text-[11px] text-slate-400 pointer-events-none">
@@ -2111,6 +2111,10 @@
         const shared=p.editSettings||{};
         p.fullVideoEditSettings={...(p.fullVideoEditSettings||{}),brightness:Number(document.getElementById('brightnessEdit')?.value??shared.brightness??100),contrast:Number(document.getElementById('contrastEdit')?.value??shared.contrast??100),saturation:Number(document.getElementById('saturationEdit')?.value??shared.saturation??100),warmth:Number(document.getElementById('warmthEdit')?.value??shared.warmth??0),effects:getSelectedVideoEffects(),effect:getSelectedVideoEffects().at(-1)||'none',overlayText:(document.getElementById('overlayText')?.value||'').trim().slice(0,180),overlayLanguage:document.getElementById('overlayLanguage')?.value||'en',overlayPosition:document.getElementById('overlayPosition')?.value||'bottom'};
         updateEditingTextPreview();
+        // Keep the same selected gallery look on both Full Video and Short previews.
+        const sourcePreview = document.getElementById('realVideoElement');
+        const shortPreview = document.getElementById('selectedClipVideoElement');
+        if (sourcePreview && shortPreview) sourcePreview.style.filter = shortPreview.style.filter || 'none';
         return;
       }
       const read = (id, fallback) => Number(document.getElementById(id)?.value ?? fallback);
@@ -3252,6 +3256,32 @@
       const clip = proj.clips[idx] || proj.clips[0];
       const bounds = getSelectedClipBounds(clip);
       const isFullVideo = proj.videoMode === 'full';
+      const previewFrame = document.getElementById('selectedClipPreviewFrame');
+      if (previewFrame) {
+        if (isFullVideo) {
+          const source = document.getElementById('realVideoElement');
+          const ratio = source?.videoWidth > 0 && source?.videoHeight > 0 ? source.videoWidth / source.videoHeight : 16/9;
+          previewFrame.style.width = '100%';
+          previewFrame.style.minWidth = '0';
+          previewFrame.style.maxWidth = '100%';
+          previewFrame.style.height = 'min(38vh, 390px)';
+          previewFrame.style.minHeight = '180px';
+          previewFrame.style.maxHeight = '390px';
+          previewFrame.style.aspectRatio = String(ratio);
+          preview.style.objectFit = 'contain';
+          preview.style.objectPosition = 'center';
+        } else {
+          previewFrame.style.width = '130px';
+          previewFrame.style.minWidth = '130px';
+          previewFrame.style.maxWidth = '130px';
+          previewFrame.style.height = '231px';
+          previewFrame.style.minHeight = '231px';
+          previewFrame.style.maxHeight = '231px';
+          previewFrame.style.aspectRatio = '9 / 16';
+          preview.style.objectFit = 'cover';
+          preview.style.objectPosition = 'center';
+        }
+      }
       const clipKey = proj.id + ':' + idx + ':' + bounds.start + ':' + bounds.end;
 
       if (placeholder) placeholder.classList.add('hidden');
