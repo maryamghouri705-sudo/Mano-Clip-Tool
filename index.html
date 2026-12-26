@@ -1062,6 +1062,16 @@
         }
       ]
     };
+    // IndexedDB project library: keep project data, original videos and completed exports on this device.
+    const MANO_DB_NAME='mano-clip-project-library'; let manoDbPromise=null, manoSaveBusy=false;
+    function openManoProjectDB(){if(manoDbPromise)return manoDbPromise;manoDbPromise=new Promise((resolve,reject)=>{if(!('indexedDB' in window)){reject(new Error('IndexedDB unavailable'));return;}const q=indexedDB.open(MANO_DB_NAME,1);q.onupgradeneeded=()=>{if(!q.result.objectStoreNames.contains('projects'))q.result.createObjectStore('projects',{keyPath:'id'});};q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});return manoDbPromise;}
+    function projectProgressLabel(p){const w=p?.workflow||{};if(w.render||(p?.completedExports||[]).length)return 'Completed';const names=['Select Video','Viral Clips','Full Video','Editing','B-Roll','Rendering'];const i=Math.max(0,Math.min(5,Number(w.stage||0)));const k=['video','clips','fullVideo','edit','broll','render'][i];if(w.rendering||p?.brollProcessing)return names[i]+' · '+Math.max(1,Math.min(99,Number(w.progress?.[k]||0)))+'%';return(i>0||w.video)?'In progress · '+names[i]:'Saved · Ready to start';}
+    async function saveProjectToLibrary(p){if(!p?.id)return;const db=await openManoProjectDB();let videoBlob=p.sourceFile||null;if(!videoBlob&&p.videoUrl?.startsWith('blob:')){try{videoBlob=await(await fetch(p.videoUrl)).blob();}catch(_){}}const clean=JSON.parse(JSON.stringify(p,(k,v)=>['sourceFile','videoUrl','completedExports'].includes(k)||typeof v==='function'?undefined:v));const rec={id:p.id,project:clean,videoBlob,outputs:Array.isArray(p.completedExports)?p.completedExports:[],savedAt:Date.now()};await new Promise((resolve,reject)=>{const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put(rec);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}
+    async function saveAllProjectsToLibrary(){if(manoSaveBusy||!state.projects?.length)return;manoSaveBusy=true;try{for(const p of state.projects)await saveProjectToLibrary(p);const el=document.getElementById('projectLibrarySaveStatus');if(el)el.textContent='All projects saved on this device';}catch(e){console.warn('Project autosave:',e);const el=document.getElementById('projectLibrarySaveStatus');if(el)el.textContent='Local save issue: '+(e?.message||'storage unavailable');}finally{manoSaveBusy=false;}}
+    async function restoreProjectsFromLibrary(){try{const db=await openManoProjectDB();const rows=await new Promise((resolve,reject)=>{const tx=db.transaction('projects','readonly');const q=tx.objectStore('projects').getAll();q.onsuccess=()=>resolve(q.result||[]);q.onerror=()=>reject(q.error);});if(!rows.length)return;const restored=rows.map(row=>{const p=row.project||{};p.sourceFile=row.videoBlob||null;p.videoUrl=row.videoBlob?URL.createObjectURL(row.videoBlob):null;p.completedExports=Array.isArray(row.outputs)?row.outputs:[];return p;});const ids=new Set(restored.map(p=>p.id));state.projects=[...restored,...state.projects.filter(p=>!ids.has(p.id))];renderProjectsGrid();const el=document.getElementById('projectLibrarySaveStatus');if(el)el.textContent=restored.length+' saved project(s) restored';}catch(e){console.warn('Project restore:',e);}}
+    function downloadSavedProjectExport(projectId,index,event){if(event){event.preventDefault();event.stopPropagation();}const p=state.projects.find(x=>x.id===projectId),item=p?.completedExports?.[index];if(!item?.blob){showToast('Saved export is unavailable.');return;}const url=URL.createObjectURL(item.blob),a=document.createElement('a');a.href=url;a.download=item.name||'ManoClipTool_Export.webm';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+    setInterval(()=>{saveAllProjectsToLibrary();},3000);window.addEventListener('pagehide',()=>{saveAllProjectsToLibrary();});
+
 
     // =========================================================================
     // 3. UI HELPERS & MODALS
@@ -1122,61 +1132,17 @@
     // =========================================================================
     // 4. DASHBOARD GRID RENDERING (Exact Capture 1 Card Aesthetics)
     // =========================================================================
-    function renderProjectsGrid() {
-      const grid = document.getElementById('projectsGrid');
-      const query = (document.getElementById('dashboardSearchInput').value || '').toLowerCase();
-      const filtered = state.projects.filter(p =>
-        p.code.toLowerCase().includes(query) || p.subtitle.toLowerCase().includes(query)
-      );
-
-      document.getElementById('projectCountBadge').textContent = filtered.length;
-      grid.innerHTML = '';
-
-      filtered.forEach(proj => {
-        const card = document.createElement('div');
-        card.onclick = () => openStudioForProject(proj.id);
-        card.className = 'group cursor-pointer space-y-2.5';
-
-        card.innerHTML = `
-          <!-- Thumbnail Container matching Capture 1 -->
-          <div class="relative aspect-[16/10] rounded-2xl overflow-hidden bg-gradient-to-br from-[#132238] via-[#0f172a] to-[#064e3b] border border-cyan-500/20 group-hover:border-emerald-400/70 transition shadow-xl flex items-center justify-center">
-            <!-- Top-Left 9:16 Badge -->
-            <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-black/75 text-[10px] font-extrabold text-white border border-white/10">
-              ${proj.aspect}
-            </span>
-            <!-- Delete project and its in-memory video data -->
-            <button type="button" onclick="deleteProject(event, '${proj.id}')"
-              title="Delete project" aria-label="Delete project"
-              class="absolute top-2 right-2 z-20 w-8 h-8 rounded-full bg-rose-600/95 hover:bg-rose-500 text-white flex items-center justify-center shadow-lg border border-white/20">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 10v6m4-6v6"/>
-              </svg>
-            </button>
-
-            <!-- Center Visual Studio Preview -->
-            <div class="w-20 h-28 rounded-xl bg-gradient-to-b from-cyan-500/25 to-emerald-500/20 border border-white/15 flex flex-col items-center justify-between p-2 group-hover:scale-105 transition">
-              <div class="w-7 h-7 rounded-full bg-white/15 mt-2"></div>
-              <span class="text-[7px] font-black tracking-tight text-white bg-black/75 px-1.5 py-0.5 rounded uppercase text-center leading-tight">
-                WE ARE GOING TO BE
-              </span>
-            </div>
-
-            <!-- Bottom-Right Duration Pill -->
-            <span class="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-md bg-black/80 text-[10px] font-bold text-white">
-              ${proj.duration}
-            </span>
-          </div>
-
-          <!-- Centered Project Code Underneath (Exact Capture 1 '001' style) -->
-          <div class="text-center">
-            <div class="text-sm font-bold text-slate-200 group-hover:text-emerald-300 transition">${proj.code}</div>
-            <div class="text-[11px] text-slate-500">${proj.subtitle}</div>
-          </div>
-        `;
-        grid.appendChild(card);
+    function renderProjectsGrid(){
+      const grid=document.getElementById('projectsGrid'),search=document.getElementById('dashboardSearchInput'),query=(search?.value||'').toLowerCase();
+      const filtered=state.projects.filter(p=>String(p.code||'').toLowerCase().includes(query)||String(p.subtitle||'').toLowerCase().includes(query));
+      const count=document.getElementById('projectCountBadge');if(count)count.textContent=filtered.length;if(!grid)return;grid.innerHTML='';
+      filtered.forEach(p=>{const card=document.createElement('div');card.className='group cursor-pointer space-y-2.5';card.onclick=()=>openStudioForProject(p.id);
+        const status=projectProgressLabel(p),w=p.workflow||{},keys=['video','clips','fullVideo','edit','broll','render'],stage=Math.max(0,Math.min(5,Number(w.stage||0))),percent=w.render?100:Math.max(0,Math.min(99,Number(w.progress?.[keys[stage]]||0))),outputs=Array.isArray(p.completedExports)?p.completedExports:[];
+        const thumb=p.thumbnailDataUrl?'<img src="'+p.thumbnailDataUrl+'" alt="Video thumbnail" class="absolute inset-0 w-full h-full object-cover">':'<div class="w-20 h-28 rounded-xl bg-gradient-to-b from-cyan-500/25 to-emerald-500/20 border border-white/15 flex items-center justify-center text-white text-xs font-black">'+(p.isRealVideo?'VIDEO':'MANO AI')+'</div>';
+        const buttons=outputs.map((o,i)=>'<button type="button" onclick="downloadSavedProjectExport(\''+p.id+'\','+i+',event)" class="mt-1 mr-1 px-2 py-1 rounded bg-emerald-500/15 border border-emerald-400/30 text-[9px] text-emerald-200">Download '+(i+1)+'</button>').join('');
+        card.innerHTML='<div class="relative aspect-[16/10] rounded-2xl overflow-hidden bg-slate-900 border border-cyan-500/20 flex items-center justify-center">'+thumb+'<span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/75 text-[10px] text-white">'+(p.aspect||'9:16')+'</span><button type="button" onclick="deleteProject(event, \''+p.id+'\')" class="absolute top-2 right-2 z-20 w-8 h-8 rounded-full bg-rose-600 text-white">✕</button><span class="absolute bottom-2 left-2 px-2 py-1 rounded bg-black/85 text-[9px] text-cyan-100">'+status+'</span><span class="absolute bottom-2 right-2 px-2 py-1 rounded bg-black/85 text-[10px] text-white">'+(p.duration||'—')+'</span></div><div class="h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-emerald-400" style="width:'+percent+'%"></div></div><div class="text-center"><div class="text-sm font-bold text-slate-200">'+(p.code||'')+'</div><div class="text-[11px] text-slate-500">'+(p.subtitle||p.title||'Untitled Project')+'</div><div class="text-[9px] text-emerald-300">'+(outputs.length?outputs.length+' completed export(s) saved':'Autosave enabled')+'</div>'+buttons+'</div>';grid.appendChild(card);
       });
     }
-
     function deleteProject(event, projectId) {
       if (event) {
         event.preventDefault();
@@ -4085,6 +4051,9 @@
             const blob = new Blob(chunks, { type: recorder.mimeType || 'video/webm' });
             if (!blob.size) { finish(false, 'Export produced an empty video. Please retry.'); return; }
             const url = URL.createObjectURL(blob);
+            proj.completedExports = Array.isArray(proj.completedExports) ? proj.completedExports : [];
+            proj.completedExports.push({name: proj.videoMode==='full' ? 'ManoClipTool_Full_Video_'+quality+'.webm' : 'ManoClipTool_Short_'+(idx+1)+'_'+quality+'.webm', blob, type: blob.type||'video/webm', size: blob.size, createdAt: Date.now(), mode: proj.videoMode||'short', clipIndex: idx});
+            renderProjectsGrid(); saveAllProjectsToLibrary();
             const a = document.createElement('a');
             a.href = url;
             a.download = proj.videoMode==='full' ? `ManoClipTool_Full_Video_${quality}.webm` : `ManoClipTool_Short_${idx + 1}_${quality}.webm`;
@@ -4279,8 +4248,9 @@
     bindVideoUploadInputs();
 
     // Initialize on load
-    window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('DOMContentLoaded', async () => {
       bindVideoUploadInputs();
+      await restoreProjectsFromLibrary();
       renderProjectsGrid();
       changeAspectRatio(document.getElementById('aspectRatioSelect')?.value || '9:16');
       updateWorkflowProgress();
