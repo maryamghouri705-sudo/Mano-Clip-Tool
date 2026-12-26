@@ -2226,7 +2226,7 @@
       const color = Number(document.getElementById('effectColor')?.value ?? 100);
       const warmth = Number(document.getElementById('effectWarmth')?.value ?? 0);
       const base=effects.map(x=>getVideoEffectFilter(x,strength)).filter(Boolean).join(' ');
-      const base=effects.map(x=>effectMap[x]||'').filter(Boolean).join(' ');
+
       ['effectStrength','effectLight','effectContrast','effectColor','effectWarmth'].forEach(id => {
         const el=document.getElementById(id), label=document.getElementById(id+'Value');
         if(el && label) label.textContent=el.value+'%';
