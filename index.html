@@ -747,15 +747,7 @@
               <button type="button" data-video-effect="softSkin" data-full-effect="softSkin" onclick="selectSharedVideoEffect('softSkin')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">🌸</span>Soft Skin Tone</button>
               <button type="button" data-video-effect="graphicNovel" data-full-effect="graphicNovel" onclick="selectSharedVideoEffect('graphicNovel')" class="video-effect-option rounded-lg border border-white/10 p-2 text-[10px]"><span class="block text-xl">🗯️</span>Graphic Contrast</button>
             </div>
-            <div class="border-t border-cyan-400/15 pt-2 space-y-2">
-              <div class="flex items-center justify-between"><span class="text-[10px] font-extrabold text-cyan-200">SELECTED EFFECT SETTINGS</span><button type="button" onclick="resetEffectTuning()" class="text-[9px] text-cyan-300 underline">Reset effect</button></div>
-              <div class="space-y-1"><div class="flex justify-between text-[10px] text-slate-300"><label for="effectStrength">Effect strength</label><span id="effectStrengthValue">100%</span></div><input id="effectStrength" type="range" min="0" max="200" value="100" step="1" oninput="updateEffectTuning()" class="w-full accent-cyan-400"/></div>
-              <div class="space-y-1"><div class="flex justify-between text-[10px] text-slate-300"><label for="effectLight">Effect light</label><span id="effectLightValue">100%</span></div><input id="effectLight" type="range" min="50" max="150" value="100" step="1" oninput="updateEffectTuning()" class="w-full accent-cyan-400"/></div>
-              <div class="space-y-1"><div class="flex justify-between text-[10px] text-slate-300"><label for="effectContrast">Effect contrast</label><span id="effectContrastValue">100%</span></div><input id="effectContrast" type="range" min="50" max="160" value="100" step="1" oninput="updateEffectTuning()" class="w-full accent-cyan-400"/></div>
-              <div class="space-y-1"><div class="flex justify-between text-[10px] text-slate-300"><label for="effectColor">Effect color</label><span id="effectColorValue">100%</span></div><input id="effectColor" type="range" min="0" max="200" value="100" step="1" oninput="updateEffectTuning()" class="w-full accent-cyan-400"/></div>
-              <div class="space-y-1"><div class="flex justify-between text-[10px] text-slate-300"><label for="effectWarmth">Effect warmth</label><span id="effectWarmthValue">0%</span></div><input id="effectWarmth" type="range" min="0" max="100" value="0" step="1" oninput="updateEffectTuning()" class="w-full accent-cyan-400"/></div>
-              <p class="text-[9px] text-slate-500">These controls tune the selected effect only. Preview updates immediately.</p>
-            </div>
+
           </div>
         </div>
         <!-- Color finishing controls placed at the top of the RIGHT sidebar. -->
@@ -763,6 +755,15 @@
           <div class="rounded-xl border border-violet-400/25 bg-[#080d1a] p-3 space-y-2">
             <h3 class="text-xs font-extrabold text-violet-200">COLOR & VIDEO FINISHING</h3>
             <p class="text-[10px] text-slate-400">Adjust the picture before exporting. Defaults keep the original look.</p>
+            <div class="border-t border-violet-400/20 pt-2 space-y-2">
+              <div class="flex items-center justify-between"><span class="text-[10px] font-extrabold text-violet-200">SELECTED EFFECT TUNING</span><button type="button" onclick="resetEffectTuning()" class="text-[9px] text-violet-300 underline">Reset effect</button></div>
+              <div class="space-y-1"><div class="flex justify-between text-[10px] text-slate-300"><label for="effectStrength">Effect strength</label><span id="effectStrengthValue">100%</span></div><input id="effectStrength" type="range" min="0" max="200" value="100" step="1" oninput="updateEffectTuning()" class="w-full accent-violet-400"/></div>
+              <div class="space-y-1"><div class="flex justify-between text-[10px] text-slate-300"><label for="effectLight">Effect light</label><span id="effectLightValue">100%</span></div><input id="effectLight" type="range" min="50" max="150" value="100" step="1" oninput="updateEffectTuning()" class="w-full accent-cyan-400"/></div>
+              <div class="space-y-1"><div class="flex justify-between text-[10px] text-slate-300"><label for="effectContrast">Effect contrast</label><span id="effectContrastValue">100%</span></div><input id="effectContrast" type="range" min="50" max="160" value="100" step="1" oninput="updateEffectTuning()" class="w-full accent-cyan-400"/></div>
+              <div class="space-y-1"><div class="flex justify-between text-[10px] text-slate-300"><label for="effectColor">Effect color</label><span id="effectColorValue">100%</span></div><input id="effectColor" type="range" min="0" max="200" value="100" step="1" oninput="updateEffectTuning()" class="w-full accent-cyan-400"/></div>
+              <div class="space-y-1"><div class="flex justify-between text-[10px] text-slate-300"><label for="effectWarmth">Effect warmth</label><span id="effectWarmthValue">0%</span></div><input id="effectWarmth" type="range" min="0" max="100" value="0" step="1" oninput="updateEffectTuning()" class="w-full accent-cyan-400"/></div>
+              <p class="text-[9px] text-slate-500">These controls tune the selected effect only. Preview updates immediately.</p>
+            </div>
             <div class="space-y-1">
               <div class="flex justify-between text-[10px] text-slate-300"><label for="brightnessEdit">Brightness</label><span id="brightnessEditValue">100%</span></div>
               <input id="brightnessEdit" type="range" min="70" max="130" value="100" step="1" oninput="updateLiveColorFinishing()" class="w-full accent-violet-400"/>
