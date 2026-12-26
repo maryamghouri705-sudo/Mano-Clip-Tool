@@ -1167,6 +1167,12 @@
         card.innerHTML='<div class="relative aspect-[16/10] rounded-2xl overflow-hidden bg-slate-900 border border-cyan-500/20 flex items-center justify-center">'+thumb+'<span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/75 text-[10px] text-white">'+(p.aspect||'9:16')+'</span><button type="button" onclick="deleteProject(event, \''+p.id+'\')" class="absolute top-2 right-2 z-20 w-8 h-8 rounded-full bg-rose-600 text-white">✕</button><span class="absolute bottom-2 left-2 px-2 py-1 rounded bg-black/85 text-[9px] text-cyan-100">'+status+'</span><span class="absolute bottom-2 right-2 px-2 py-1 rounded bg-black/85 text-[10px] text-white">'+(p.duration||'—')+'</span></div><div class="h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-emerald-400" style="width:'+percent+'%"></div></div><div class="text-center"><div class="text-sm font-bold text-slate-200">'+(p.code||'')+'</div><div class="text-[11px] text-slate-500">'+(p.subtitle||p.title||'Untitled Project')+'</div><div class="text-[9px] text-emerald-300">'+(outputs.length?outputs.length+' completed export(s) saved':'Autosave enabled')+'</div>'+buttons+'</div>';
         const savedShorts=Array.isArray(p.shortClipsCache)&&p.videoMode==='full'?p.shortClipsCache:(Array.isArray(p.clips)?p.clips:[]);
         const shortList=savedShorts.filter(c=>c&&c.id!=='full-video-source');
+        if(p.isRealVideo){
+          const fullBtn=document.createElement('button');fullBtn.type='button';fullBtn.className='w-full mt-2 flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-400/30 text-left';
+          fullBtn.onclick=(event)=>{event.preventDefault();event.stopPropagation();openProjectFullVideo(p.id);};
+          const fullLabel=document.createElement('span');fullLabel.className='text-[11px] font-extrabold text-cyan-100';fullLabel.textContent='▶ FULL ORIGINAL VIDEO · OPEN PROJECT';
+          const fullTime=document.createElement('span');fullTime.className='text-[9px] text-cyan-300';fullTime.textContent=String(p.duration||'Saved');fullBtn.append(fullLabel,fullTime);card.appendChild(fullBtn);
+        }
         if(shortList.length){
           const section=document.createElement('div');section.className='mt-2 p-3 rounded-xl bg-slate-900/80 border border-cyan-500/20 space-y-2';
           const heading=document.createElement('div');heading.className='flex items-center justify-between text-[10px] font-extrabold text-cyan-200';heading.textContent='✂ SHORT CLIPS';
@@ -1179,6 +1185,15 @@
         grid.appendChild(card);
       });
     }
+    async function openProjectFullVideo(projectId) {
+      const project=state.projects.find(item=>item.id===projectId);if(!project)return;
+      openStudioForProject(projectId,false);
+      const active=getActiveProject();if(!active)return;
+      await startFullVideoStage();
+      try{await saveProjectToLibrary(active);}catch(err){console.warn('Full Video project save:',err);}
+      renderProjectsGrid();
+    }
+
     function openProjectShortClip(projectId, clipIndex) {
       const project=state.projects.find(item=>item.id===projectId);if(!project)return;
       openStudioForProject(projectId,false);
@@ -2959,12 +2974,11 @@
       proj.clips=[{id:'full-video-source',score:100,duration:formatTime(duration),startSec:0,endSec:duration,hook:'Complete uploaded video',reason:'Full Video mode',category:'full-video',lines:[]}];
       state.selectedClipIdx=0;
       const w=ensureWorkflowState(proj);
-      w.clips=false; w.progress.clips=0;
-      w.fullVideo=true; w.progress.fullVideo=0; w.fullVideoExported=false;
-      w.edit=false; w.progress.edit=0;
-      w.broll=false; w.progress.broll=0;
-      w.render=false; w.progress.render=0; w.rendering=false;
-      w.stage=2;
+      // Switching/reopening Full Video must not erase completed work in this project.
+      // Short clips remain in shortClipsCache; editing, B-Roll and render progress stay intact.
+      w.fullVideo=true;
+      if(typeof w.progress.fullVideo!=='number') w.progress.fullVideo=0;
+      if(Number(w.stage||0)<2) w.stage=2;
       updateEditingTextPreview();
       renderViralShortsPanel();
       renderTimelineClips();
