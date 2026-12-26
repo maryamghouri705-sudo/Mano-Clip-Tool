@@ -659,6 +659,11 @@
 
       <!-- RIGHT COLUMN: Clip & Framing + Extracted Viral Shorts List -->
       <section class="lg:col-span-2 sapphire-card rounded-lg p-1.5 flex flex-col gap-1 h-auto lg:h-full max-h-none lg:max-h-full min-h-0 overflow-visible lg:overflow-hidden">
+        <details id="editingToolsFolder" class="shrink-0 rounded-xl border border-cyan-400/30 bg-[#080d1a] overflow-hidden">
+          <summary class="list-none flex items-center justify-between gap-3 cursor-pointer select-none px-3 py-3 text-sm font-extrabold text-cyan-200 hover:bg-cyan-400/10">
+            <span>🧰 EDITING TOOLS</span><span class="text-[10px] font-bold text-cyan-300">Click to open ▾</span>
+          </summary>
+          <div class="max-h-[48vh] overflow-y-auto space-y-2 p-2 border-t border-cyan-400/20">
         <!-- Shared in-app Effects Gallery replaces the duplicate full-video panel. -->
         <div class="shrink-0 max-h-[48%] overflow-y-auto">
           <div class="rounded-xl border border-cyan-400/25 bg-[#080d1a] p-3 space-y-2">
@@ -792,11 +797,13 @@
             </div>
           </div>
         </div>
-                <!-- Workflow navigation moved to the right panel as requested. -->
-                <div class="shrink-0 rounded-xl border border-cyan-400/25 bg-[#080d1a] p-2.5 space-y-2">
+                  </div>
+        </details>
+        <!-- Workflow navigation stays outside the tools folder so Next remains visible. -->
+                <div id="workflowNavigationPanel" class="relative z-40 shrink-0 rounded-xl border-2 border-cyan-300/50 bg-[#080d1a] p-2.5 space-y-2 shadow-lg">
                   <div class="text-[10px] font-extrabold tracking-wider text-cyan-300">WORKFLOW STEPS</div>
                   <div id="workflowStageButtons" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-1.5"></div>
-                  <button id="workflowNextBtn" type="button" aria-label="Go to next workflow stage" onclick="advanceWorkflowStage()" style="display:flex !important; visibility:visible !important; opacity:1 !important; position:sticky; bottom:0; z-index:30; min-height:42px; align-items:center; justify-content:center;" class="!flex !visible w-full min-h-[42px] shrink-0 px-3 py-2 rounded-lg emerald-cyan-btn text-slate-950 text-xs font-black shadow cursor-pointer">Next ›</button>
+                  <button id="workflowNextBtn" type="button" aria-label="Go to next workflow stage" onclick="advanceWorkflowStage()" style="display:flex !important; visibility:visible !important; opacity:1 !important; position:relative; z-index:50; min-height:46px; align-items:center; justify-content:center; width:100%;" class="!flex !visible w-full min-h-[46px] shrink-0 px-3 py-2 rounded-lg emerald-cyan-btn text-slate-950 text-sm font-black shadow-lg cursor-pointer">NEXT ›</button>
                   <p id="workflowStageHelp" class="text-[10px] leading-relaxed text-slate-300">Upload a video to begin. Complete each stage, then press Next.</p>
                   <div id="editingReport" class="hidden rounded-lg border border-emerald-400/30 bg-emerald-950/20 p-2 text-[10px] leading-relaxed text-emerald-200"></div>
                 </div>
