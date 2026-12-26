@@ -3352,14 +3352,16 @@
 
     async function toggleSelectedShortPlayback() {
       const preview = document.getElementById('selectedClipVideoElement');
+      const project = getActiveProject();
+      const isFullVideo = project?.videoMode === 'full';
       if (!preview || !preview.src) {
-        showToast('Select a Short first.');
+        showToast(isFullVideo ? 'Full Video preview is not ready yet.' : 'Select a Short first.');
         return;
       }
       const start = Number(preview.dataset.clipStart) || 0;
       const end = Number(preview.dataset.clipEnd) || preview.duration;
       if (!Number.isFinite(end) || end <= start) {
-        showToast('Selected Short is not ready yet.');
+        showToast(isFullVideo ? 'Full Video is not ready yet.' : 'Selected Short is not ready yet.');
         return;
       }
       try {
@@ -3369,10 +3371,15 @@
           if (preview.ended || preview.currentTime >= end - 0.08 || preview.currentTime < start) {
             preview.currentTime = start;
           }
+          // The Full Video Play button controls this preview element (not the
+          // master player). Re-apply the selected gallery/tuning filter to the
+          // actual playing element so its color cannot fall back to a pale shade.
+          if (isFullVideo) updateEditingTextPreview();
           await preview.play();
+          if (isFullVideo) updateEditingTextPreview();
         }
       } catch (err) {
-        showToast(err.message || 'Could not play the selected Short.');
+        showToast(err.message || (isFullVideo ? 'Could not play the Full Video preview.' : 'Could not play the selected Short.'));
       }
       updateShortTimelinePlayButton();
     }
