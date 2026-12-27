@@ -4129,17 +4129,18 @@
           const canvas = document.createElement('canvas');
           canvas.width = width;
           canvas.height = height;
-          const ctx = canvas.getContext('2d', { alpha: false });
+          const ctx = canvas.getContext('2d', { alpha: false, colorSpace: 'srgb' });
+          if (ctx) ctx.imageSmoothingQuality = 'high';
           if (!ctx) throw new Error('Could not create video canvas');
           // Use a steady-rate canvas capture clock. Manual requestFrame tied to decoded
           // source callbacks can create irregular output timestamps on slower computers.
           const exportProfile = {
             // Preserve the stable frame pacing while allocating more bitrate to
             // gradients, fine color detail and motion to reduce visible compression artifacts.
-            '720p': { fps: 24, videoBitsPerSecond: 4500000 },
-            '1080p': { fps: 20, videoBitsPerSecond: 9000000 },
-            '2K': { fps: 15, videoBitsPerSecond: 16000000 },
-            '4K': { fps: 10, videoBitsPerSecond: 24000000 }
+            '720p': { fps: 24, videoBitsPerSecond: 5500000 },
+            '1080p': { fps: 20, videoBitsPerSecond: 11000000 },
+            '2K': { fps: 15, videoBitsPerSecond: 18000000 },
+            '4K': { fps: 10, videoBitsPerSecond: 26000000 }
           }[quality] || { fps: 20, videoBitsPerSecond: 12000000 };
           const fps = exportProfile.fps;
           canvasStream = canvas.captureStream(fps);
@@ -4180,8 +4181,9 @@
           // One broadly accepted social-media delivery format: H.264 video in MP4 with AAC audio.
           // Do not silently fall back to WebM, which some upload flows (including WhatsApp) reject.
           const mimeType = [
-            'video/mp4;codecs="avc1.42E01E,mp4a.40.2"',
+            'video/mp4;codecs="avc1.640028,mp4a.40.2"',
             'video/mp4;codecs="avc1.4D401F,mp4a.40.2"',
+            'video/mp4;codecs="avc1.42E01E,mp4a.40.2"',
             'video/mp4'
           ].find(type => MediaRecorder.isTypeSupported(type)) || '';
           if (!mimeType) {
