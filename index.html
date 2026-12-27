@@ -4136,10 +4136,10 @@
           const exportProfile = {
             // Preserve the stable frame pacing while allocating more bitrate to
             // gradients, fine color detail and motion to reduce visible compression artifacts.
-            '720p': { fps: 24, videoBitsPerSecond: 6000000 },
-            '1080p': { fps: 20, videoBitsPerSecond: 12000000 },
-            '2K': { fps: 15, videoBitsPerSecond: 22000000 },
-            '4K': { fps: 10, videoBitsPerSecond: 35000000 }
+            '720p': { fps: 24, videoBitsPerSecond: 4500000 },
+            '1080p': { fps: 20, videoBitsPerSecond: 9000000 },
+            '2K': { fps: 15, videoBitsPerSecond: 16000000 },
+            '4K': { fps: 10, videoBitsPerSecond: 24000000 }
           }[quality] || { fps: 20, videoBitsPerSecond: 12000000 };
           const fps = exportProfile.fps;
           canvasStream = canvas.captureStream(fps);
@@ -4177,19 +4177,22 @@
           }
 
           const outputStream = new MediaStream(tracks);
+          // One broadly accepted social-media delivery format: H.264 video in MP4 with AAC audio.
+          // Do not silently fall back to WebM, which some upload flows (including WhatsApp) reject.
           const mimeType = [
             'video/mp4;codecs="avc1.42E01E,mp4a.40.2"',
             'video/mp4;codecs="avc1.4D401F,mp4a.40.2"',
-            'video/mp4',
-            'video/webm;codecs=vp8,opus',
-            'video/webm;codecs=vp9,opus',
-            'video/webm'
+            'video/mp4'
           ].find(type => MediaRecorder.isTypeSupported(type)) || '';
-          recorder = new MediaRecorder(outputStream, mimeType ? {
+          if (!mimeType) {
+            finish(false, 'This Chrome setup cannot export compatible MP4/H.264. No WebM file was created. Please use an updated Chrome build with MP4 recording support.');
+            return;
+          }
+          recorder = new MediaRecorder(outputStream, {
             mimeType,
             videoBitsPerSecond: exportProfile.videoBitsPerSecond,
-            audioBitsPerSecond: 192000
-          } : undefined);
+            audioBitsPerSecond: 128000
+          });
 
           recorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
           recorder.onerror = () => finish(false, 'Video export failed. Try 1080p in Chrome or Edge.');
