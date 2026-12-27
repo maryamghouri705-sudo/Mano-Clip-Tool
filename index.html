@@ -4136,10 +4136,10 @@
           const exportProfile = {
             // Conservative frame rates keep the real-time canvas encoder from
             // falling behind on older CPUs; output pixel dimensions stay unchanged.
-            '720p': { fps: 24, videoBitsPerSecond: 4000000 },
-            '1080p': { fps: 20, videoBitsPerSecond: 8000000 },
-            '2K': { fps: 15, videoBitsPerSecond: 14000000 },
-            '4K': { fps: 10, videoBitsPerSecond: 24000000 }
+            '720p': { fps: 24, videoBitsPerSecond: 2500000 },
+            '1080p': { fps: 20, videoBitsPerSecond: 5000000 },
+            '2K': { fps: 15, videoBitsPerSecond: 8500000 },
+            '4K': { fps: 10, videoBitsPerSecond: 14000000 }
           }[quality] || { fps: 20, videoBitsPerSecond: 8000000 };
           const fps = exportProfile.fps;
           canvasStream = canvas.captureStream(fps);
@@ -4178,6 +4178,9 @@
 
           const outputStream = new MediaStream(tracks);
           const mimeType = [
+            'video/mp4;codecs="avc1.42E01E,mp4a.40.2"',
+            'video/mp4;codecs="avc1.4D401F,mp4a.40.2"',
+            'video/mp4',
             'video/webm;codecs=vp8,opus',
             'video/webm;codecs=vp9,opus',
             'video/webm'
@@ -4196,13 +4199,16 @@
             if (!blob.size) { finish(false, 'Export produced an empty video. Please retry.'); return; }
             const url = URL.createObjectURL(blob);
             proj.completedExports = Array.isArray(proj.completedExports) ? proj.completedExports : [];
-            const exportItem = {name: proj.videoMode==='full' ? 'ManoClipTool_Full_Video_'+quality+'.webm' : 'ManoClipTool_Short_'+(idx+1)+'_'+quality+'.webm', blob, type: blob.type||'video/webm', size: blob.size, createdAt: Date.now(), mode: proj.videoMode||'short', clipIndex: idx, downloadPending: true};
+            const exportMime = String(recorder.mimeType || blob.type || 'video/webm').toLowerCase();
+            const exportExt = exportMime.includes('mp4') ? 'mp4' : 'webm';
+            const exportFileName = proj.videoMode==='full' ? 'ManoClipTool_Full_Video_'+quality+'.'+exportExt : 'ManoClipTool_Short_'+(idx+1)+'_'+quality+'.'+exportExt;
+            const exportItem = {name: exportFileName, blob, type: blob.type||exportMime, size: blob.size, createdAt: Date.now(), mode: proj.videoMode||'short', clipIndex: idx, downloadPending: true};
             proj.completedExports.push(exportItem);
             // Start the computer download before asking IndexedDB to write a second copy
             // of this potentially very large video Blob. This reduces disk/memory contention.
             const a = document.createElement('a');
             a.href = url;
-            a.download = proj.videoMode==='full' ? `ManoClipTool_Full_Video_${quality}.webm` : `ManoClipTool_Short_${idx + 1}_${quality}.webm`;
+            a.download = exportFileName;
             a.style.display = 'none';
             document.body.appendChild(a);
             a.click();
@@ -4212,7 +4218,7 @@
             setTimeout(() => URL.revokeObjectURL(url), 30 * 60 * 1000);
             // Persist the Gallery copy later, rather than competing with Chrome's download.
             setTimeout(() => { exportItem.downloadPending = false; saveAllProjectsToLibrary(); }, 5 * 60 * 1000);
-            finish(true, proj.videoMode==='full' ? 'Full Video is ready. Check Chrome Downloads; if it stalls, retry from Project Gallery.' : `Short #${idx + 1} is ready. Check Chrome Downloads; if it stalls, retry from Project Gallery.`);
+            finish(true, (exportExt==='mp4' ? 'WhatsApp-compatible MP4 export is ready. ' : 'This Chrome version only supports WebM recording; WhatsApp may not accept this video. ') + (proj.videoMode==='full' ? 'Check Chrome Downloads.' : `Short #${idx + 1} is ready. Check Chrome Downloads.`));
           };
 
           // Build the effect filter once per export, not for every video frame.
