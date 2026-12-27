@@ -4223,6 +4223,11 @@
             finish(true, proj.videoMode==='full' ? 'Full Video download started; Gallery backup will save shortly.' : `Short #${idx + 1} download started; Gallery backup will save shortly.`);
           };
 
+          // Build the effect filter once per export, not for every video frame.
+          const finishSettings = proj.editSettings || {};
+          const effectTuning = finishSettings.effectTuning || {};
+          const effectStrength = Math.max(0, Math.min(2, Number(effectTuning.strength ?? 100) / 100));
+          const exportEffectFilter = 'brightness(' + Math.max(70, Math.min(130, Number(finishSettings.brightness ?? 100))) + '%) contrast(' + Math.max(70, Math.min(140, Number(finishSettings.contrast ?? 100))) + '%) saturate(' + Math.max(0, Math.min(150, Number(finishSettings.saturation ?? 100))) + '%) sepia(' + Math.max(0, Math.min(40, Number(finishSettings.warmth ?? 0)) ) + '%) brightness('+(effectTuning.light ?? 100)+'%) contrast('+(effectTuning.contrast ?? 100)+'%) saturate('+(effectTuning.color ?? 100)+'%) sepia('+(effectTuning.warmth ?? 0)+'%)' + (Array.isArray(finishSettings.effects) ? finishSettings.effects : [finishSettings.effect]).map(x => getVideoEffectFilter(x, effectStrength)).filter(Boolean).join(' ');
           const drawCover = (source, cutaway = false) => {
             ctx.fillStyle = '#050816';
             ctx.fillRect(0, 0, width, height);
@@ -4234,17 +4239,8 @@
               const ch = (height / baseScale) / zoomFactor;
               const sx = Math.max(0, Math.min(sw - cw, focusX * sw - cw / 2));
               const sy = Math.max(0, Math.min(sh - ch, focusY * sh - ch / 2));
-              const finish = proj.editSettings || {};
-              const brightness = Math.max(70, Math.min(130, Number(finish.brightness ?? 100)));
-              const contrast = Math.max(70, Math.min(140, Number(finish.contrast ?? 100)));
-              const saturation = Math.max(0, Math.min(150, Number(finish.saturation ?? 100)));
-              const warmth = Math.max(0, Math.min(40, Number(finish.warmth ?? 0)));
-              const tuning=finish.effectTuning || {};
-              const strength=Math.max(0,Math.min(2,Number(tuning.strength ?? 100)/100));
-              
-              const tuned=tuning;
               ctx.save();
-              ctx.filter = 'brightness(' + brightness + '%) contrast(' + contrast + '%) saturate(' + saturation + '%) sepia(' + warmth + '%) brightness('+(tuned.light ?? 100)+'%) contrast('+(tuned.contrast ?? 100)+'%) saturate('+(tuned.color ?? 100)+'%) sepia('+(tuned.warmth ?? 0)+'%)' + (Array.isArray(finish.effects)?finish.effects:[finish.effect]).map(x=>getVideoEffectFilter(x,strength)).filter(Boolean).join(' ');
+              ctx.filter = exportEffectFilter;
               ctx.drawImage(source, sx, sy, cw, ch, 0, 0, width, height);
               ctx.restore();
             } else if (!proj.isRealVideo) {
@@ -4301,6 +4297,11 @@
             }
           };
 
+          // B-Roll selection is immutable during one export; avoid filtering the
+          // complete project list on every rendered frame.
+          const exportBrollItems = proj.isRealVideo && proj.brollEnabled
+            ? (proj.brollItems || []).filter(item => Number(item.clipIndex) === idx)
+            : [];
           let startedAt = 0;
           let lastDrawAt = 0;
           let lastFocusScanAt = 0;
@@ -4314,10 +4315,7 @@
               const elapsedForBroll = Math.max(0, sourceVideo.currentTime - sourceStartTime);
               // Pick the visual whose speech window matches the current clip time.
               // Legacy single-image entries remain supported across the middle of a clip.
-              const clipBrollItems = proj.isRealVideo && proj.brollEnabled
-                ? (proj.brollItems || []).filter(item => Number(item.clipIndex) === idx)
-                : [];
-              const activeBrollImage = clipBrollItems.find(item =>
+              const activeBrollImage = exportBrollItems.find(item =>
                 elapsedForBroll >= (Number.isFinite(Number(item.clipOffsetStart)) ? Number(item.clipOffsetStart) : duration*0.15) &&
                 elapsedForBroll < (Number.isFinite(Number(item.clipOffsetEnd)) ? Number(item.clipOffsetEnd) : duration*0.85)
               ) || null;
