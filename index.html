@@ -3119,6 +3119,13 @@
       state.isPlaying = false;
       updatePlaybackIcons();
       overlay.classList.remove('hidden');
+      const loaderTimer=document.getElementById('loaderTimer');
+      const analysisStartedAt=Date.now();
+      if(loaderTimer) loaderTimer.textContent='00:00';
+      const analysisClock=setInterval(()=>{
+        const elapsed=Math.floor((Date.now()-analysisStartedAt)/1000);
+        if(loaderTimer) loaderTimer.textContent=String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(elapsed%60).padStart(2,'0');
+      },250);
       fill.style.width='5%';
       head.textContent='Preparing AI speech analysis…';
       sub.textContent='Finding candidate moments, then understanding the spoken words';
@@ -3267,6 +3274,7 @@
         updateWorkflowProgress();
         showToast(err.message||'AI could not analyse this video. Please try again in Chrome or Edge.',15000);
       } finally {
+        clearInterval(analysisClock);
         overlay.classList.add('hidden');
       }
     }
