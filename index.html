@@ -63,6 +63,18 @@
     ::-webkit-scrollbar-track { background: #070b14; }
     ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 9999px; }
 
+    /* Consistent seek controls and equal-width six-stage workflow. */
+    #playerSeekSlider, #shortTimelineSlider { -webkit-appearance:none; appearance:none; width:100%; height:6px !important; border:0; border-radius:9999px; cursor:pointer; touch-action:pan-y; }
+    #playerSeekSlider::-webkit-slider-thumb, #shortTimelineSlider::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:12px; height:12px; border:2px solid #07111f; border-radius:50%; background:#34d399; box-shadow:0 0 0 2px rgba(52,211,153,.22); }
+    #playerSeekSlider::-moz-range-thumb, #shortTimelineSlider::-moz-range-thumb { width:9px; height:9px; border:2px solid #07111f; border-radius:50%; background:#34d399; box-shadow:0 0 0 2px rgba(52,211,153,.22); }
+    #workflowProgressNav { flex:1 1 auto; min-width:0; max-width:1120px; display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); align-items:center; gap:6px; }
+    #workflowProgressNav > [id^="stepConnector"] { display:none; }
+    #workflowProgressNav > [id$="Pill"] { width:100%; min-width:0; min-height:38px; justify-content:center; gap:5px; padding:4px 3px; border:1px solid rgba(100,116,139,.28); border-radius:9px; background:rgba(15,23,42,.48); white-space:nowrap; }
+    #workflowProgressNav > [id$="Pill"] > span:last-child { min-width:0; overflow:hidden; text-overflow:ellipsis; font-size:10px; }
+    #workflowProgressNav [data-step-icon] { flex:0 0 20px; width:20px !important; height:20px !important; }
+    @media (max-width:900px) { #workflowProgressNav { gap:3px; } #workflowProgressNav > [id$="Pill"] > span:last-child { font-size:9px; } }
+
+
     /* Compact, balanced editor side panels and responsive video workspace */
     @media (min-width: 1024px) {
       #studioView > div.grid { align-items: stretch; }
@@ -329,7 +341,7 @@
     <header class="bg-[#0b1120] border-b border-cyan-500/15 px-4 sm:px-6 h-14 min-h-[56px] shrink-0 flex items-center justify-between gap-3 sticky top-0 z-30">
 
       <!-- Four-step workflow progress: each check appears only after its task succeeds -->
-      <div class="hidden md:flex items-center gap-2 text-xs font-semibold" aria-label="Video workflow progress">
+      <div id="workflowProgressNav" class="hidden md:grid text-xs font-semibold" aria-label="Video workflow progress">
         <div id="stepSelectPill" class="flex items-center gap-1.5 text-slate-500">
           <span data-step-icon class="w-4 h-4 rounded-full border border-slate-600 flex items-center justify-center text-[10px] font-black"></span>
           <span>Select Video</span>
@@ -2026,7 +2038,7 @@
       const proj = getActiveProject(); if (!proj) return;
       const w = ensureWorkflowState(proj);
       const keys = ['video','clips','fullVideo','edit','broll','render'];
-      const names = ['1 · Select Video','2 · Viral Clips','3 · Full Video','4 · Editing','5 · B-Roll','6 · Rendering'];
+      const names = ['1 · Select Video','2 · Viral Clips','3 · Full Video','4 · Editor','5 · B-Roll','6 · Rendering'];
       const host = document.getElementById('workflowStageButtons');
       const next = document.getElementById('workflowNextBtn');
       const help = document.getElementById('workflowStageHelp');
@@ -2473,7 +2485,7 @@
         { key: 'video', id: 'stepSelectPill', label: 'Select Video' },
         { key: 'clips', id: 'stepViralPill', label: 'Viral Clips' },
         { key: 'fullVideo', id: 'stepFullVideoPill', label: 'Full Video' },
-        { key: 'edit', id: 'stepEditPill', label: 'Editing' },
+        { key: 'edit', id: 'stepEditPill', label: 'Editor' },
         { key: 'broll', id: 'stepBrollPill', label: 'B-Roll' },
         { key: 'render', id: 'stepRenderPill', label: 'Rendering' }
       ];
@@ -2492,12 +2504,12 @@
         );
         const failed = stage.key === 'render' && !!workflow.renderError;
         const icon = pill.querySelector('[data-step-icon]');
-        pill.className = 'flex items-center gap-1.5 text-xs font-semibold ' +
-          (done ? 'text-emerald-400' : failed ? 'text-rose-300' : active ? 'text-white font-bold' : 'text-slate-500');
+        pill.className = 'flex items-center gap-1.5 text-xs font-semibold w-full min-w-0 justify-center rounded-lg border px-1.5 py-1.5 ' +
+          (done ? 'text-emerald-400 border-emerald-400/40 bg-emerald-500/10' : failed ? 'text-rose-300 border-rose-400/50 bg-rose-500/10' : active ? 'text-white font-bold border-cyan-400/60 bg-cyan-500/10' : 'text-slate-500 border-slate-700/70 bg-slate-800/40');
         if (icon) {
           const pct = Math.max(0, Math.min(99, pendingVideo ? state.pendingUploadProgress : (Number(workflow.progress?.[stage.key]) || 0)));
           const running = !done && !failed && (pct > 0 || (stage.key === 'fullVideo' && !!workflow.fullVideo));
-          icon.className = 'w-7 h-7 rounded-full flex items-center justify-center text-[8px] font-black tabular-nums transition-all duration-200 ' +
+          icon.className = 'w-5 h-5 rounded-full flex items-center justify-center text-[8px] font-black tabular-nums transition-all duration-200 ' +
             (done ? 'bg-emerald-500 text-slate-950' : failed ? 'bg-rose-500/20 border border-rose-400 text-rose-300' : running || active ? 'border-2 border-cyan-400 bg-cyan-500/10 text-cyan-200' : 'border border-slate-600 text-slate-500');
           icon.textContent = done ? '✓' : failed ? '!' : running ? pct + '%' : '';
         }
@@ -2507,7 +2519,7 @@
         const connector = document.getElementById('stepConnector' + number);
         if (connector) {
           const branchComplete = number===3 && (workflow.clips || workflow.fullVideo);
-          connector.className = 'w-6 h-[1px] ' +
+          connector.className = 'hidden w-6 h-[1px] ' +
             (branchComplete || workflow[stages[number - 1].key] ? 'bg-emerald-500/70' : 'bg-slate-700');
         }
       });
