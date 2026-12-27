@@ -4131,9 +4131,8 @@
           canvas.height = height;
           const ctx = canvas.getContext('2d', { alpha: false });
           if (!ctx) throw new Error('Could not create video canvas');
-          // Quality-aware export profile: preserve resolution/bitrate while limiting
-          // frame workload on older PCs. Capture only newly decoded frames when supported,
-          // rather than repeatedly recording a stale canvas frame.
+          // Use a steady-rate canvas capture clock. Manual requestFrame tied to decoded
+          // source callbacks can create irregular output timestamps on slower computers.
           const exportProfile = {
             '720p': { fps: 30, videoBitsPerSecond: 4000000 },
             '1080p': { fps: 24, videoBitsPerSecond: 8000000 },
@@ -4141,16 +4140,7 @@
             '4K': { fps: 12, videoBitsPerSecond: 24000000 }
           }[quality] || { fps: 24, videoBitsPerSecond: 8000000 };
           const fps = exportProfile.fps;
-          canvasStream = canvas.captureStream(proj.isRealVideo ? 0 : fps);
-          let videoTrack = canvasStream.getVideoTracks()[0];
-          let canRequestFrame = !!(proj.isRealVideo && videoTrack && typeof videoTrack.requestFrame === 'function');
-          // Some browsers expose requestFrame only on the returned track instance.
-          // If unavailable, fall back to timed capture so the export cannot be blank.
-          if (proj.isRealVideo && !canRequestFrame) {
-            canvasStream.getTracks().forEach(track => track.stop());
-            canvasStream = canvas.captureStream(fps);
-            videoTrack = canvasStream.getVideoTracks()[0];
-          }
+          canvasStream = canvas.captureStream(fps);
           const tracks = [...canvasStream.getVideoTracks()];
 
           if (proj.isRealVideo) {
@@ -4321,7 +4311,6 @@
               ) || null;
               drawCover(sourceVideo);
               if (activeBrollImage) drawBrollImageOverlay(ctx, activeBrollImage, width, height);
-              if (canRequestFrame) videoTrack.requestFrame();
               lastDrawAt = now;
               const elapsed = proj.isRealVideo
                 ? Math.max(0, sourceVideo.currentTime - sourceStartTime)
@@ -4342,11 +4331,9 @@
               if (recorder && recorder.state !== 'inactive') recorder.stop();
               return;
             }
-            if (proj.isRealVideo && typeof sourceVideo.requestVideoFrameCallback === 'function') {
-              videoFrameCallbackId = sourceVideo.requestVideoFrameCallback(tick);
-            } else {
-              rafId = requestAnimationFrame(tick);
-            }
+            // Drive canvas drawing on a regular animation clock instead of waiting
+            // for source decode callbacks, which may arrive irregularly under load.
+            rafId = requestAnimationFrame(tick);
           };
 
           recorder.start(500);
@@ -4366,11 +4353,8 @@
             }, 200);
           }
           showToast(proj.videoMode === 'full' ? 'Recording the complete Full Video with original audio and selected edits…' : (proj.brollEnabled ? `Recording Short #${idx + 1} with optional B-Roll effect...` : `Recording Short #${idx + 1} with original audio...`));
-          if (proj.isRealVideo && typeof sourceVideo.requestVideoFrameCallback === 'function') {
-            videoFrameCallbackId = sourceVideo.requestVideoFrameCallback(tick);
-          } else {
-            rafId = requestAnimationFrame(tick);
-          }
+          // Start the regular canvas clock only after source playback has begun.
+          rafId = requestAnimationFrame(tick);
         } catch (err) {
           console.error('Short export error:', err);
           finish(false, `Short #${idx + 1} failed: ${err.message || 'audio/video export error'}`);
