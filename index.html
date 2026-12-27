@@ -3086,6 +3086,12 @@
       }
     }
 
+    function setLoaderProgress(fill, percentElement, percent) {
+      const value = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+      if (fill) fill.style.width = value + '%';
+      if (percentElement) percentElement.textContent = value + '%';
+    }
+
     async function startViralClippingEngine() {
       const proj=getActiveProject(); if(!proj) return;
       if (proj.videoMode==='full' && Array.isArray(proj.shortClipsCache)) proj.clips=proj.shortClipsCache;
@@ -3108,6 +3114,7 @@
       audioEngine.stopAll();
       const overlay=document.getElementById('clippingLoaderOverlay');
       const fill=document.getElementById('loaderProgressFill');
+      const loaderPercent=document.getElementById('loaderPercent');
       const head=document.getElementById('loaderHeadline');
       const sub=document.getElementById('loaderSubtext');
       const preview = document.getElementById('realVideoElement');
@@ -3126,7 +3133,7 @@
         const elapsed=Math.floor((Date.now()-analysisStartedAt)/1000);
         if(loaderTimer) loaderTimer.textContent=String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(elapsed%60).padStart(2,'0');
       },250);
-      fill.style.width='5%';
+      setLoaderProgress(fill,loaderPercent,5);
       head.textContent='Preparing AI speech analysis…';
       sub.textContent='Finding candidate moments, then understanding the spoken words';
       const workflow=ensureWorkflowState(proj);
@@ -3151,7 +3158,7 @@
         const audioStarts=await findHighActivityMoments(proj,candidateCount,duration,pct=>{
           const progress=Math.max(8,Math.min(42,Math.round(pct*0.42)));
           setWorkflowStageProgress(proj,'clips',progress);
-          fill.style.width=progress+'%';
+          setLoaderProgress(fill,loaderPercent,progress);
         });
         if(!audioStarts.length) throw new Error('No usable audio moments were found. Please check that your video has clear sound.');
         // Analyse only the first 12 seconds of each candidate to reduce waiting time.
@@ -3165,7 +3172,7 @@
         }));
         head.textContent='AI is listening to candidate clips…';
         sub.textContent='Free multilingual Whisper speech recognition is checking the actual dialogue';
-        fill.style.width='45%';
+        setLoaderProgress(fill,loaderPercent,45);
         setWorkflowStageProgress(proj,'clips',45);
         proj.clips=candidates;
         let transcriptChunks=[];
@@ -3176,7 +3183,7 @@
             lastSpeechProgress=Math.max(lastSpeechProgress,Math.min(94,overall));
             const progress=lastSpeechProgress;
             setWorkflowStageProgress(proj,'clips',progress);
-            fill.style.width=progress+'%';
+            setLoaderProgress(fill,loaderPercent,progress);
             head.textContent='AI speech analysis in progress…';
             sub.textContent=message;
           });
@@ -3255,7 +3262,7 @@
           };
         });
         if(!proj.clips.length) throw new Error('AI did not produce any usable clips. Please try again.');
-        fill.style.width='100%';
+        setLoaderProgress(fill,loaderPercent,100);
         head.textContent='AI-ranked spoken clips are ready';
         sub.textContent='Compared '+candidates.length+' candidate moments · '+(secondAiUsed?'second AI ranking completed':'local ranking used; connect free AI service for second-stage ranking')+' · selected '+proj.clips.length;
         renderTimelineClips();
