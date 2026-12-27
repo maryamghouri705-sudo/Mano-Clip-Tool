@@ -1087,7 +1087,7 @@
         const ids=new Set(restored.map(p=>p.id));state.projects=[...restored,...state.projects.filter(p=>!ids.has(p.id))];renderProjectsGrid();const el=document.getElementById('projectLibrarySaveStatus');if(el)el.textContent=restored.length+' saved project(s) restored';
       }catch(e){console.warn('Project restore:',e);}}
     async function deleteProjectFromLibrary(projectId){try{const db=await openManoProjectDB();await new Promise((resolve,reject)=>{const tx=db.transaction(['projects','videos','exports'],'readwrite');tx.objectStore('projects').delete(projectId);tx.objectStore('videos').delete(projectId);const store=tx.objectStore('exports'),q=store.getAll();q.onsuccess=()=>q.result.filter(x=>x.projectId===projectId).forEach(x=>store.delete(x.key));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});manoProjectSignatures.delete(projectId);manoVideoSaved.delete(projectId);manoExportCounts.delete(projectId);}catch(e){console.warn('Project delete from local library failed:',e);}}
-    function downloadSavedProjectExport(projectId,index,event){if(event){event.preventDefault();event.stopPropagation();}const p=state.projects.find(x=>x.id===projectId),item=p?.completedExports?.[index];if(!item?.blob){showToast('Saved export is unavailable.');return;}const url=URL.createObjectURL(item.blob),a=document.createElement('a');a.href=url;a.download=item.name||'ManoClipTool_Export.webm';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+    function downloadSavedProjectExport(projectId,index,event){if(event){event.preventDefault();event.stopPropagation();}const p=state.projects.find(x=>x.id===projectId),item=p?.completedExports?.[index];if(!item?.blob){showToast('Saved export is unavailable.');return;}const url=URL.createObjectURL(item.blob),a=document.createElement('a');a.href=url;a.download=item.name||'ManoClipTool_Export.webm';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30*60*1000);showToast('Download requested. Check Chrome Downloads; the file may take time to finish saving.');}
     setInterval(()=>{saveAllProjectsToLibrary();},3000);window.addEventListener('pagehide',()=>{saveAllProjectsToLibrary();});
 
 
@@ -4050,7 +4050,7 @@
             } catch (_) {}
           }
           if (success) {
-            updateShortDownloadUI(idx, { status: 'done', phase: 'Downloaded successfully', percent: 100, elapsed: dlDuration || estimatedDuration, duration: dlDuration || estimatedDuration });
+            updateShortDownloadUI(idx, { status: 'done', phase: 'Export ready · check Chrome Downloads', percent: 100, elapsed: dlDuration || estimatedDuration, duration: dlDuration || estimatedDuration });
           } else {
             updateShortDownloadUI(idx, { status: 'error', phase: message || 'Export failed', percent: 0 });
           }
@@ -4209,10 +4209,10 @@
             a.remove();
             renderProjectsGrid();
             // Keep the Blob URL alive while Chrome finishes writing the download.
-            setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
+            setTimeout(() => URL.revokeObjectURL(url), 30 * 60 * 1000);
             // Persist the Gallery copy later, rather than competing with Chrome's download.
             setTimeout(() => { exportItem.downloadPending = false; saveAllProjectsToLibrary(); }, 5 * 60 * 1000);
-            finish(true, proj.videoMode==='full' ? 'Full Video download started; Gallery backup will save shortly.' : `Short #${idx + 1} download started; Gallery backup will save shortly.`);
+            finish(true, proj.videoMode==='full' ? 'Full Video is ready. Check Chrome Downloads; if it stalls, retry from Project Gallery.' : `Short #${idx + 1} is ready. Check Chrome Downloads; if it stalls, retry from Project Gallery.`);
           };
 
           // Build the effect filter once per export, not for every video frame.
