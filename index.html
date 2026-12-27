@@ -4136,10 +4136,10 @@
           const exportProfile = {
             // Conservative frame rates keep the real-time canvas encoder from
             // falling behind on older CPUs; output pixel dimensions stay unchanged.
-            '720p': { fps: 24, videoBitsPerSecond: 2500000 },
-            '1080p': { fps: 20, videoBitsPerSecond: 5000000 },
-            '2K': { fps: 15, videoBitsPerSecond: 8500000 },
-            '4K': { fps: 10, videoBitsPerSecond: 14000000 }
+            '720p': { fps: 24, videoBitsPerSecond: 4500000 },
+            '1080p': { fps: 20, videoBitsPerSecond: 9000000 },
+            '2K': { fps: 15, videoBitsPerSecond: 16000000 },
+            '4K': { fps: 10, videoBitsPerSecond: 24000000 }
           }[quality] || { fps: 20, videoBitsPerSecond: 8000000 };
           const fps = exportProfile.fps;
           canvasStream = canvas.captureStream(fps);
