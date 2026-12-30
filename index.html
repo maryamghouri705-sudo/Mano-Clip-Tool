@@ -560,7 +560,7 @@
                 <div id="loaderSubtext" class="text-[10px] text-emerald-300">Syncing English Captions</div>
               </div>
               <div class="w-full flex items-center justify-between text-[10px] font-mono text-slate-300">
-                <span id="loaderTimer">00:00</span><span id="loaderPercent">0%</span>
+                <span id="loaderTimer">Elapsed 00:00</span><span id="loaderPercent">Overall 0%</span>
               </div>
               <div class="w-full h-2 bg-white/10 rounded-full overflow-hidden">
                 <div id="loaderProgressFill" class="h-full emerald-cyan-btn transition-all duration-300" style="width: 0%"></div>
@@ -1438,7 +1438,7 @@
             if (data.type === 'progress') {
               const local = Math.max(0, Math.min(100, Number(data.percent) || 0));
               const activeIndex = Number(speechWorker.activeClipIndex) || 0;
-              onProgress('Analysing speech in selected clip ' + (activeIndex + 1) + ' of ' + clips.length + '…', 45 + Math.round(((activeIndex + 0.45 + (local / 100) * 0.55) / clips.length) * 47));
+              onProgress('AI speech · clip ' + (activeIndex + 1) + ' of ' + clips.length + '…', 45 + Math.round(((activeIndex + 0.45 + (local / 100) * 0.55) / clips.length) * 47));
             }
             if (data.type === 'result' || data.type === 'error') {
               const pending = speechWorker.pendingRequest;
@@ -1501,7 +1501,7 @@
           const clipEnd = Math.min(sourceDuration, Math.max(clipStart + 1, Number(clip.endSec) || (clipStart + fallbackLength)));
           if (clipStart >= sourceDuration || clipEnd <= clipStart) continue;
           if (clipEnd - clipStart > 300) throw new Error('A selected clip is longer than 5 minutes. Please shorten that clip and retry B-Roll.');
-          onProgress('Capturing audio for selected clip ' + (index + 1) + ' of ' + clips.length + '…', 45 + Math.round((index / clips.length) * 47));
+          onProgress('Preparing clip ' + (index + 1) + ' of ' + clips.length + '…', 45 + Math.round((index / clips.length) * 47));
           video.pause();
           await waitForSeek(clipStart);
           const recordedChunks = [];
@@ -1533,7 +1533,7 @@
             const fail = () => { cleanup(); reject(new Error('Video playback stopped during selected clip audio capture.')); };
             const check = () => {
               const elapsed = Math.max(0, video.currentTime - clipStart);
-              onProgress('Reading selected clip ' + (index + 1) + ' of ' + clips.length + '… ' + Math.floor(Math.min(elapsed, clipEnd - clipStart)) + 's / ' + Math.floor(clipEnd - clipStart) + 's', 45 + Math.round(((index + (Math.min(elapsed, clipEnd - clipStart) / Math.max(1, clipEnd - clipStart)) * 0.40) / clips.length) * 47));
+              onProgress('Current clip · ' + (index + 1) + ' of ' + clips.length + ' · ' + formatTime(Math.floor(Math.min(elapsed, clipEnd - clipStart))) + ' / ' + formatTime(Math.floor(clipEnd - clipStart)), 45 + Math.round(((index + (Math.min(elapsed, clipEnd - clipStart) / Math.max(1, clipEnd - clipStart)) * 0.40) / clips.length) * 47));
               if (video.currentTime >= clipEnd - 0.08 || video.ended) finish();
             };
             playbackTimer = setInterval(check, 250);
@@ -3099,7 +3099,7 @@
     function setLoaderProgress(fill, percentElement, percent) {
       const value = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
       if (fill) fill.style.width = value + '%';
-      if (percentElement) percentElement.textContent = value + '%';
+      if (percentElement) percentElement.textContent = 'Overall ' + value + '%';
     }
 
     async function startViralClippingEngine() {
@@ -3138,10 +3138,10 @@
       overlay.classList.remove('hidden');
       const loaderTimer=document.getElementById('loaderTimer');
       const analysisStartedAt=Date.now();
-      if(loaderTimer) loaderTimer.textContent='00:00';
+      if(loaderTimer) loaderTimer.textContent='Elapsed 00:00';
       const analysisClock=setInterval(()=>{
         const elapsed=Math.floor((Date.now()-analysisStartedAt)/1000);
-        if(loaderTimer) loaderTimer.textContent=String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(elapsed%60).padStart(2,'0');
+        if(loaderTimer) loaderTimer.textContent='Elapsed '+String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(elapsed%60).padStart(2,'0');
       },250);
       setLoaderProgress(fill,loaderPercent,0);
       head.textContent='Preparing AI speech analysis…';
