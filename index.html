@@ -2493,7 +2493,9 @@
         const pill = document.getElementById(stage.id);
         if (!pill) return;
         const pendingVideo = stage.key === 'video' && Number.isFinite(state.pendingUploadProgress);
-        const done = pendingVideo ? false : (stage.key === 'fullVideo' ? (!!workflow.fullVideo && !!workflow.fullVideoExported) : (!!workflow[stage.key] || Number(workflow.progress?.[stage.key]) >= 100));
+        const activeMode = proj.videoMode || 'short';
+        const inactiveBranch = (stage.key === 'clips' && activeMode !== 'short') || (stage.key === 'fullVideo' && activeMode !== 'full');
+        const done = pendingVideo || inactiveBranch ? false : (stage.key === 'fullVideo' ? !!workflow.fullVideo : (!!workflow[stage.key] || Number(workflow.progress?.[stage.key]) >= 100));
         const active = !done && (
           index === 0 ||
           (index === 1 && workflow.video && (proj.videoMode||'short')==='short') ||
@@ -2508,7 +2510,7 @@
           (done ? 'text-emerald-400 border-emerald-400/40 bg-emerald-500/10' : failed ? 'text-rose-300 border-rose-400/50 bg-rose-500/10' : active ? 'text-white font-bold border-cyan-400/60 bg-cyan-500/10' : 'text-slate-500 border-slate-700/70 bg-slate-800/40');
         if (icon) {
           const pct = Math.max(0, Math.min(99, pendingVideo ? state.pendingUploadProgress : (Number(workflow.progress?.[stage.key]) || 0)));
-          const running = !done && !failed && (pct > 0 || (stage.key === 'fullVideo' && !!workflow.fullVideo));
+          const running = !done && !failed && !inactiveBranch && (pct > 0 || active);
           icon.className = 'w-5 h-5 rounded-full flex items-center justify-center text-[8px] font-black tabular-nums transition-all duration-200 ' +
             (done ? 'bg-emerald-500 text-slate-950' : failed ? 'bg-rose-500/20 border border-rose-400 text-rose-300' : running || active ? 'border-2 border-cyan-400 bg-cyan-500/10 text-cyan-200' : 'border border-slate-600 text-slate-500');
           icon.textContent = done ? '✓' : failed ? '!' : running ? pct + '%' : '';
@@ -2974,9 +2976,15 @@
       const loaderTimer=document.getElementById('loaderTimer');
       const loaderPercent=document.getElementById('loaderPercent');
       const fullLoadStarted=Date.now();
+      const fullWorkflow=ensureWorkflowState(proj);
+      fullWorkflow.fullVideo=false;
+      fullWorkflow.fullVideoExported=false;
+      fullWorkflow.progress.fullVideo=0;
+      setWorkflowStageProgress(proj,'fullVideo',0);
       let fullLoadTimer=null;
       const setFullLoadProgress=(pct,heading,detail)=>{
         const value=Math.max(0,Math.min(100,Math.round(pct)));
+        setWorkflowStageProgress(proj,'fullVideo',value);
         if(loaderFill)loaderFill.style.width=value+'%';
         if(loaderPercent)loaderPercent.textContent=value+'%';
         if(loaderHead&&heading)loaderHead.textContent=heading;
@@ -3022,8 +3030,8 @@
       const w=ensureWorkflowState(proj);
       // Switching/reopening Full Video must not erase completed work in this project.
       // Short clips remain in shortClipsCache; editing, B-Roll and render progress stay intact.
-      w.fullVideo=true;
-      if(typeof w.progress.fullVideo!=='number') w.progress.fullVideo=0;
+      w.fullVideo=false;
+      w.progress.fullVideo=0;
       if(Number(w.stage||0)<2) w.stage=2;
       updateEditingTextPreview();
       renderViralShortsPanel();
@@ -3073,6 +3081,9 @@
         updateShortTimelinePlayButton();
         updateWorkflowProgress();
         setFullLoadProgress(100,'Full Video is ready ✓','The complete video and its timeline are ready');
+        w.fullVideo=true;
+        w.progress.fullVideo=100;
+        updateWorkflowProgress();
         await new Promise(resolve=>setTimeout(resolve,650));
         stopFullLoadScreen();
         showToast('Full Video preview loaded ✓ Complete video timeline is ready. Press Play Full Video to check playback.',7000);
@@ -3133,12 +3144,13 @@
         const elapsed=Math.floor((Date.now()-analysisStartedAt)/1000);
         if(loaderTimer) loaderTimer.textContent=String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(elapsed%60).padStart(2,'0');
       },250);
-      setLoaderProgress(fill,loaderPercent,5);
+      setLoaderProgress(fill,loaderPercent,0);
       head.textContent='Preparing AI speech analysis…';
       sub.textContent='Finding candidate moments, then understanding the spoken words';
       const workflow=ensureWorkflowState(proj);
       workflow.clips=false;
       workflow.progress.clips=0;
+      setWorkflowStageProgress(proj,'clips',0);
       updateWorkflowProgress();
       const originalClips=Array.isArray(proj.clips)?proj.clips:[];
       try {
@@ -3375,13 +3387,8 @@
         const readout = document.getElementById('shortTimelineReadout');
         if (slider) slider.value = timelineDuration > 0 ? elapsed / timelineDuration * 100 : 0;
         if (readout) readout.textContent = formatTime(elapsed) + ' / ' + formatTime(timelineDuration);
-        if (isFullTimeline && timelineDuration > 0) {
-          const workflow = ensureWorkflowState(currentProject);
-          if (!workflow.rendering && !workflow.fullVideoExported && !preview.paused) {
-            workflow.progress.fullVideo = Math.min(99, Math.floor(elapsed / timelineDuration * 100));
-            updateWorkflowProgress();
-          }
-        }
+        // Playback scrubbing is a media timeline, not Full Video preparation progress.
+        // The Full Video workflow circle is driven only by startFullVideoStage().
       };
       preview.dataset.clipStart = String(bounds.start);
       preview.dataset.clipEnd = String(bounds.end);
@@ -4368,10 +4375,7 @@
               const pct = Math.min(99, Math.floor((elapsed / duration) * 100));
               const renderPct = Math.min(99, Math.floor(((idx + pct / 100) / Math.max(1, proj.clips.length)) * 100));
               setWorkflowStageProgress(proj, 'render', renderPct);
-              if (proj.videoMode === 'full') {
-                proj.workflow.progress.fullVideo = Math.min(99,pct);
-                updateWorkflowProgress();
-              }
+              // Full Video preparation is already complete; export progress belongs only to Rendering.
               updateShortDownloadUI(idx, { status: 'working', phase: proj.videoMode === 'full' ? 'Rendering complete video…' : 'Creating video file…', percent: pct, elapsed, duration });
             }
             const ended = proj.isRealVideo
