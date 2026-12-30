@@ -2978,7 +2978,6 @@
       const fullLoadStarted=Date.now();
       const fullWorkflow=ensureWorkflowState(proj);
       fullWorkflow.fullVideo=false;
-      fullWorkflow.fullVideoExported=false;
       fullWorkflow.progress.fullVideo=0;
       setWorkflowStageProgress(proj,'fullVideo',0);
       let fullLoadTimer=null;
