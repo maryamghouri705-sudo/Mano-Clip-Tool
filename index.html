@@ -1438,7 +1438,7 @@
             if (data.type === 'progress') {
               const local = Math.max(0, Math.min(100, Number(data.percent) || 0));
               const activeIndex = Number(speechWorker.activeClipIndex) || 0;
-              onProgress('Analysing speech in selected clip ' + (activeIndex + 1) + ' of ' + clips.length + '…', 35 + Math.round(((activeIndex + local / 100) / clips.length) * 43));
+              onProgress('Analysing speech in selected clip ' + (activeIndex + 1) + ' of ' + clips.length + '…', 45 + Math.round(((activeIndex + 0.45 + (local / 100) * 0.55) / clips.length) * 47));
             }
             if (data.type === 'result' || data.type === 'error') {
               const pending = speechWorker.pendingRequest;
@@ -1501,7 +1501,7 @@
           const clipEnd = Math.min(sourceDuration, Math.max(clipStart + 1, Number(clip.endSec) || (clipStart + fallbackLength)));
           if (clipStart >= sourceDuration || clipEnd <= clipStart) continue;
           if (clipEnd - clipStart > 300) throw new Error('A selected clip is longer than 5 minutes. Please shorten that clip and retry B-Roll.');
-          onProgress('Capturing audio for selected clip ' + (index + 1) + ' of ' + clips.length + '…', 8 + Math.round((index / clips.length) * 24));
+          onProgress('Capturing audio for selected clip ' + (index + 1) + ' of ' + clips.length + '…', 45 + Math.round((index / clips.length) * 47));
           video.pause();
           await waitForSeek(clipStart);
           const recordedChunks = [];
@@ -1533,7 +1533,7 @@
             const fail = () => { cleanup(); reject(new Error('Video playback stopped during selected clip audio capture.')); };
             const check = () => {
               const elapsed = Math.max(0, video.currentTime - clipStart);
-              onProgress('Reading selected clip ' + (index + 1) + ' of ' + clips.length + '… ' + Math.floor(Math.min(elapsed, clipEnd - clipStart)) + 's / ' + Math.floor(clipEnd - clipStart) + 's', 8 + Math.round(((index + elapsed / Math.max(1, clipEnd - clipStart)) / clips.length) * 24));
+              onProgress('Reading selected clip ' + (index + 1) + ' of ' + clips.length + '… ' + Math.floor(Math.min(elapsed, clipEnd - clipStart)) + 's / ' + Math.floor(clipEnd - clipStart) + 's', 45 + Math.round(((index + (Math.min(elapsed, clipEnd - clipStart) / Math.max(1, clipEnd - clipStart)) * 0.40) / clips.length) * 47));
               if (video.currentTime >= clipEnd - 0.08 || video.ended) finish();
             };
             playbackTimer = setInterval(check, 250);
@@ -1547,7 +1547,7 @@
           if (recorder.state !== 'inactive') recorder.stop();
           const audioBlob = await recording;
           if (!audioBlob || !audioBlob.size) throw new Error('No audio was captured for selected clip ' + (index + 1) + '.');
-          onProgress('Converting selected clip audio…', 34);
+          onProgress('Converting selected clip audio…', 45 + Math.round(((index + 0.42) / clips.length) * 47));
           const audioBuffer = await audioContext.decodeAudioData(await audioBlob.arrayBuffer());
           const input = audioBuffer.getChannelData(0);
           const targetRate = 16000;
@@ -1569,7 +1569,7 @@
             allChunks.push({ ...item, timestamp: [clipStart + Number(stamp[0] || 0), clipStart + Number(stamp[1] || 0)] });
           }
         }
-        onProgress('Selected clip speech identified. Finding separate topic visuals…', 80);
+        onProgress('Selected clip speech identified. Finding separate topic visuals…', 94);
         if (!allChunks.length) throw new Error('No speech was detected in the selected clips. Check that they contain clear audio.');
         return allChunks;
       } finally {
@@ -3190,9 +3190,9 @@
         let lastSpeechProgress=45;
         try {
           transcriptChunks=await transcribeProjectForBroll(proj,(message,pct)=>{
-            const overall=45+Math.round(Math.max(0,Math.min(100,Number(pct)||0))*0.48);
-            lastSpeechProgress=Math.max(lastSpeechProgress,Math.min(94,overall));
-            const progress=lastSpeechProgress;
+            const overall=Math.max(45,Math.min(94,Math.round(Number(pct)||45)));
+            lastSpeechProgress=overall;
+            const progress=overall;
             setWorkflowStageProgress(proj,'clips',progress);
             setLoaderProgress(fill,loaderPercent,progress);
             head.textContent='AI speech analysis in progress…';
