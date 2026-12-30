@@ -3164,10 +3164,10 @@
         }
         head.textContent='Scanning audio for candidate moments…';
         sub.textContent='Checking different parts of the full video for clear, active speech';
-        setWorkflowStageProgress(proj,'clips',8);
+        setWorkflowStageProgress(proj,'clips',0);
         const candidateCount=6;
         const audioStarts=await findHighActivityMoments(proj,candidateCount,duration,pct=>{
-          const progress=Math.max(8,Math.min(42,Math.round(pct*0.42)));
+          const progress=Math.max(0,Math.min(15,Math.round(Number(pct||0)*0.15)));
           setWorkflowStageProgress(proj,'clips',progress);
           setLoaderProgress(fill,loaderPercent,progress);
         });
@@ -3183,14 +3183,15 @@
         }));
         head.textContent='AI is listening to candidate clips…';
         sub.textContent='Free multilingual Whisper speech recognition is checking the actual dialogue';
-        setLoaderProgress(fill,loaderPercent,45);
-        setWorkflowStageProgress(proj,'clips',45);
+        setLoaderProgress(fill,loaderPercent,15);
+        setWorkflowStageProgress(proj,'clips',15);
         proj.clips=candidates;
         let transcriptChunks=[];
         let lastSpeechProgress=45;
         try {
           transcriptChunks=await transcribeProjectForBroll(proj,(message,pct)=>{
-            const overall=Math.max(45,Math.min(94,Math.round(Number(pct)||45)));
+            const sourceProgress=Math.max(45,Math.min(94,Number(pct)||45));
+            const overall=Math.max(15,Math.min(90,Math.round(15+((sourceProgress-45)/49)*75)));
             lastSpeechProgress=overall;
             const progress=overall;
             setWorkflowStageProgress(proj,'clips',progress);
@@ -3201,6 +3202,8 @@
         } finally {
           proj.clips=originalClips;
         }
+        setWorkflowStageProgress(proj,'clips',Math.max(90,Number(lastSpeechProgress)||90));
+        setLoaderProgress(fill,loaderPercent,90);
         const ranked=candidates.map((candidate,index)=>{
           const parts=(transcriptChunks||[]).filter(item=>{
             const stamp=Array.isArray(item.timestamp)?item.timestamp:[0,0];
@@ -3246,6 +3249,8 @@
             console.warn('Second AI ranking unavailable; using local transcript scoring:', rankError);
           }
         }
+        setWorkflowStageProgress(proj,'clips',96);
+        setLoaderProgress(fill,loaderPercent,96);
         if(!ranked.length) {
           throw new Error('AI could not identify enough clear spoken words in the sampled moments. Please try a video with clearer dialogue or another clip length.');
         }
