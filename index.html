@@ -5120,11 +5120,13 @@
         const matches=items.filter(x=>x.track===track);
         if(!matches.length){const empty=document.createElement('span');empty.className='absolute left-2 top-3 text-[9px] text-slate-600 pointer-events-none';empty.textContent=track==='V1'?'Drop main video clips here':track==='V2'?'Drop B-roll / images here':track==='V3'?'Drop titles here':track==='FX'?'Applied effects appear here':'Drop audio here';lane.appendChild(empty);}
         matches.forEach(item=>{
-          const b=document.createElement('button');b.type='button';b.draggable=true;b.dataset.itemId=item.id;b.className='mano-timeline-clip '+item.kind+(item.id===manoTimelineSelectedId?' selected':'');b.textContent=item.label||item.kind;b.title=(item.label||item.kind)+' · '+formatTime(item.duration);
-          b.style.left=((Math.max(0,Number(item.start)||0)/span)*100)+'%';b.style.width=Math.max(48,(Number(item.duration)||1)/span*100)+'%';
+          const wrap=document.createElement('div');wrap.className='mano-timeline-clip-wrap';wrap.style.position='absolute';wrap.style.top='5px';wrap.style.height='29px';wrap.style.left=((Math.max(0,Number(item.start)||0)/span)*100)+'%';wrap.style.width=Math.max(48,(Number(item.duration)||1)/span*100)+'%';
+          const b=document.createElement('button');b.type='button';b.draggable=true;b.dataset.itemId=item.id;b.className='mano-timeline-clip '+item.kind+(item.id===manoTimelineSelectedId?' selected':'');b.textContent=item.label||item.kind;b.title=(item.label||item.kind)+' · '+formatTime(item.duration);b.style.position='relative';b.style.top='0';b.style.left='0';b.style.width='100%';b.style.height='29px';b.style.paddingRight='22px';
           b.onclick=()=>{manoTimelineSelectedId=item.id;manoRenderTimeline();const info=document.getElementById('manoTimelineSelection');if(info)info.textContent=item.label+' · '+item.track;};
           b.ondragstart=e=>{e.dataTransfer.setData('text/plain',item.id);e.dataTransfer.effectAllowed='move';};
-          lane.appendChild(b);
+          const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.title='Remove '+(item.label||'clip')+' from timeline';remove.setAttribute('aria-label','Remove '+(item.label||'clip')+' from timeline');remove.style.cssText='position:absolute;right:2px;top:2px;z-index:5;width:17px;height:17px;border:1px solid rgba(255,255,255,.55);border-radius:4px;background:#7f1d1d;color:white;font-size:13px;font-weight:900;line-height:13px;padding:0;cursor:pointer';
+          remove.onclick=e=>{e.preventDefault();e.stopPropagation();const at=items.findIndex(x=>x.id===item.id);if(at<0)return;items.splice(at,1);if(manoTimelineSelectedId===item.id)manoTimelineSelectedId=null;const info=document.getElementById('manoTimelineSelection');if(info)info.textContent='No clip selected';manoCommitTimeline('Clip removed from '+track);showToast('Clip removed from timeline.');};
+          wrap.append(b,remove);lane.appendChild(wrap);
         });
         lane.ondragover=e=>{e.preventDefault();row.classList.add('drop-target');};
         lane.ondragleave=()=>row.classList.remove('drop-target');
