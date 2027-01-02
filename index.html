@@ -272,6 +272,56 @@
       #studioView #timelinePanel { width:100%; }
       #studioView > div.grid > section:last-child { overflow:visible; }
     }
+
+    /* Restore the video workspace: larger usable preview area, slim timeline strip. */
+    @media (min-width: 1024px) {
+      #studioView > div.grid > section:nth-child(2) {
+        gap:4px !important;
+      }
+      #studioView > div.grid > section:nth-child(2) > div.grid {
+        flex:1 1 0 !important;
+        min-height:0 !important;
+      }
+      #studioView #previewFrame {
+        height:min(47vh,360px) !important;
+        max-height:360px !important;
+      }
+      #studioView #timelinePanel {
+        flex:0 0 30px !important;
+        min-height:30px !important;
+        max-height:30px !important;
+        height:30px !important;
+        padding:2px 6px !important;
+        gap:0 !important;
+        overflow:hidden !important;
+      }
+      #studioView #timelinePanel > div:first-child {
+        min-height:10px !important;
+        height:10px !important;
+        line-height:10px !important;
+      }
+      #studioView #timelinePanel > div:nth-child(2) {
+        display:none !important;
+      }
+      #studioView #timelineTrackBox {
+        height:10px !important;
+        min-height:10px !important;
+        max-height:10px !important;
+        border-radius:4px !important;
+      }
+      #studioView #timelineTrackBox button {
+        font-size:8px !important;
+        line-height:8px !important;
+      }
+      #studioView #timelineZoomSlider {
+        width:42px !important;
+        height:8px !important;
+      }
+      #studioView #selectedClipPreviewFrame {
+        flex:0 0 231px !important;
+        height:231px !important;
+      }
+    }
   </style>
 </head>
 <body class="h-screen min-h-0 overflow-hidden flex flex-col antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
