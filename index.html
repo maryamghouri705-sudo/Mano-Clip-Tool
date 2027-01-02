@@ -446,27 +446,27 @@
       border-radius:9999px !important;
     }
 
-    /* Equalize timeline WIDTH only; preserve each timeline's original height and padding. */
+    /* Matching slim timeline strips: same height and same reduced width. */
     #studioView #fullPreviewTimeline,
     #studioView #shortPreviewTimeline {
       display:block !important;
       width:100% !important;
-      max-width:none !important;
+      max-width:420px !important;
       min-width:0 !important;
+      height:38px !important;
+      min-height:38px !important;
+      max-height:38px !important;
+      padding:5px 8px !important;
       box-sizing:border-box !important;
-      align-self:stretch !important;
-      margin-left:0 !important;
-      margin-right:0 !important;
+      align-self:center !important;
+      margin:4px auto 0 !important;
+      overflow:hidden !important;
       border-width:1px !important;
     }
-    #studioView #shortPreviewTimeline {
-      min-height:38px !important;
-      padding:5px 8px !important;
-    }
-    #studioView #fullPreviewTimeline {
-      min-height:42px !important;
-      padding:7px 10px !important;
-    }
+    #studioView #fullPreviewTimeline > div,
+    #studioView #shortPreviewTimeline > div { min-height:26px !important; height:26px !important; }
+    #studioView #shortPreviewTimeline #shortTimelinePlayBtn { width:24px !important; height:24px !important; }
+    #studioView #fullPreviewTimeline #mainPlayPauseBtn { width:24px !important; height:24px !important; }
 </style>
 </head>
 <body class="h-screen min-h-0 overflow-hidden flex flex-col antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
@@ -843,31 +843,21 @@
               </div>
             </div>
           </div>
-          <div id="fullPreviewTimeline" class="w-full rounded-lg bg-[#080d1a] border border-cyan-400/25 px-3 py-2 space-y-1.5 shrink-0">
-            <div class="flex items-center justify-between text-[9px] font-mono text-slate-400"><span>FULL VIDEO TIMELINE</span><span id="timeReadout">0:00 / 0:30</span></div>
-            <div class="flex items-center gap-2.5">
-              <button id="mainPlayPauseBtn" onclick="togglePlayerAudioAndPlayback()" class="w-8 h-8 rounded-lg emerald-cyan-btn text-slate-950 flex items-center justify-center font-black text-xs cursor-pointer shrink-0 shadow">▶</button>
-              <input id="playerSeekSlider" type="range" min="0" max="100" value="0" oninput="scrubPlayer(this.value)" class="flex-1 accent-emerald-400 h-1.5 bg-white/10 rounded-lg cursor-pointer" aria-label="Seek full video timeline" />
+          <div id="fullPreviewTimeline" class="w-full rounded-lg bg-[#080d1a] border border-cyan-400/25 shrink-0">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-[9px] font-mono text-slate-400 shrink-0">FULL</span>
+              <button id="mainPlayPauseBtn" onclick="togglePlayerAudioAndPlayback()" class="w-6 h-6 rounded-md emerald-cyan-btn text-slate-950 flex items-center justify-center font-black text-[10px] cursor-pointer shrink-0">▶</button>
+              <input id="playerSeekSlider" type="range" min="0" max="100" value="0" oninput="scrubPlayer(this.value)" class="flex-1 min-w-0 accent-emerald-400 h-1 bg-white/10 rounded-lg cursor-pointer" aria-label="Seek full video timeline" />
+              <span id="timeReadout" class="text-[9px] font-mono text-slate-400 shrink-0">0:00 / 0:30</span>
+              <button id="muteToggleBtn" onclick="toggleMuteAudio()" class="flex items-center justify-center w-7 h-6 rounded-md border border-emerald-400/30 bg-emerald-500/10 text-[11px] text-emerald-300 shrink-0" title="Toggle sound for previews" aria-label="Toggle sound for both previews"><span id="speakerEmoji">🔊</span></button>
             </div>
           </div>
 
-          <!-- Bottom Player Loudness/Volume Controls -->
-          <div class="w-full mt-auto pt-2 space-y-1.5">
-
-
-            <!-- Dedicated Audio Loudness Row (Guarantees clear volume control) -->
-            <div class="flex items-center justify-between px-3 py-1.5 rounded-xl bg-[#080d1a] border border-white/5">
-              <button id="muteToggleBtn" onclick="toggleMuteAudio()" class="flex items-center gap-1.5 text-[11px] font-bold text-emerald-400 hover:text-emerald-300 cursor-pointer">
-                <span id="speakerEmoji">🔊</span>
-                <span id="muteLabelText">Audio Active</span>
-              </button>
-
-              <div class="flex items-center gap-2 w-36">
-                <span class="text-[10px] text-slate-400">Vol</span>
-                <input id="volumeRangeSlider" type="range" min="0" max="100" value="100" oninput="setPlayerVolume(this.value)" class="flex-1 accent-cyan-400 h-1 bg-white/15 rounded-lg cursor-pointer" />
-                <span id="volumePercentText" class="text-[10px] font-mono text-white w-8 text-right">100%</span>
-              </div>
-            </div>
+          <!-- Keep legacy volume values available to the shared audio engine; the visible mute control is inside the timeline strip. -->
+          <div class="hidden" aria-hidden="true">
+            <input id="volumeRangeSlider" type="range" min="0" max="100" value="100" oninput="setPlayerVolume(this.value)" />
+            <span id="volumePercentText">100%</span>
+            <span id="muteLabelText">Audio Active</span>
           </div>
         </div>
         <!-- GENERATED SHORT VIDEO FRAME -->
