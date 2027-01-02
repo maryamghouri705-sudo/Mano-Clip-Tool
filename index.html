@@ -2512,7 +2512,12 @@
           const pct = Math.max(0, Math.min(99, pendingVideo ? state.pendingUploadProgress : (Number(workflow.progress?.[stage.key]) || 0)));
           const running = !done && !failed && !inactiveBranch && (pct > 0 || active);
           icon.className = 'w-5 h-5 rounded-full flex items-center justify-center text-[8px] font-black tabular-nums transition-all duration-200 ' +
-            (done ? 'bg-emerald-500 text-slate-950' : failed ? 'bg-rose-500/20 border border-rose-400 text-rose-300' : running || active ? 'border-2 border-cyan-400 bg-cyan-500/10 text-cyan-200' : 'border border-slate-600 text-slate-500');
+            (done ? 'bg-emerald-500 text-slate-950' : failed ? 'bg-rose-500/20 border border-rose-400 text-rose-300' : running || active ? 'text-cyan-100' : 'border border-slate-600 text-slate-500');
+          // Draw a real circular progress ring from the same stage percentage.
+          icon.style.background = done ? '#10b981' : (running || active)
+            ? 'radial-gradient(circle, #0f172a 56%, transparent 59%), conic-gradient(#22d3ee ' + pct + '%, rgba(71,85,105,.55) ' + pct + '% 100%)'
+            : (failed ? 'rgba(244,63,94,.12)' : '');
+          icon.style.border = (running || active) ? '0' : '';
           icon.textContent = done ? '✓' : failed ? '!' : running ? pct + '%' : '';
         }
         pill.title = done ? stage.label + ' completed' : failed ? stage.label + ' failed — retry export' : (Number(workflow.progress?.[stage.key]) > 0 ? stage.label + ' ' + workflow.progress[stage.key] + '% complete' : active ? stage.label + ' ready to start' : stage.label + ' waiting');
@@ -2976,8 +2981,10 @@
       const loaderTimer=document.getElementById('loaderTimer');
       const loaderPercent=document.getElementById('loaderPercent');
       const fullLoadStarted=Date.now();
-      // Activate Full mode before updating its progress so the circular workflow
-      // indicator is not hidden as an inactive Short branch.
+      // Preserve generated Shorts before switching modes; Full mode has its own
+      // single full-length source clip and timeline.
+      if (proj.videoMode !== 'full' && Array.isArray(proj.clips)) proj.shortClipsCache = proj.clips.slice();
+      // Activate Full mode immediately so its circular workflow indicator starts on this click.
       proj.videoMode='full';
       const fullWorkflow=ensureWorkflowState(proj);
       fullWorkflow.fullVideo=false;
@@ -3023,7 +3030,6 @@
       if (!video.paused) video.pause();
       if (typeof stopPlayerSeekFrameSync==='function') stopPlayerSeekFrameSync(video);
       state.isPlaying=false; updatePlaybackIcons(); audioEngine.stopAll();
-      if (proj.videoMode!=='full') proj.shortClipsCache=Array.isArray(proj.clips)?proj.clips.slice():[];
       proj.videoMode='full';
       const shortBtn=document.getElementById('shortVideoModeBtn'), fullBtn=document.getElementById('fullVideoModeBtn');
       if(fullBtn){fullBtn.classList.add('ring-2','ring-cyan-300');}
@@ -3073,14 +3079,16 @@
         fullPreview.dataset.clipEnd = String(fullPreview.duration);
         fullPreview.currentTime = 0;
         const timing = document.getElementById('selectedShortTiming');
+        const timelineTitle = document.getElementById('shortTimelineTitle');
         const timelineEnd = document.getElementById('shortTimelineEnd');
         const timelineReadout = document.getElementById('shortTimelineReadout');
         const timelineSlider = document.getElementById('shortTimelineSlider');
         const durationLabel = formatTime(fullPreview.duration);
         if (timing) timing.textContent = 'FULL VIDEO · ' + durationLabel;
+        if (timelineTitle) timelineTitle.textContent = 'FULL VIDEO TIMELINE';
         if (timelineEnd) timelineEnd.textContent = durationLabel;
         if (timelineReadout) timelineReadout.textContent = '0:00 / ' + durationLabel;
-        if (timelineSlider) timelineSlider.value = 0;
+        if (timelineSlider) { timelineSlider.min = '0'; timelineSlider.max = '100'; timelineSlider.value = 0; }
         if (fullPlaceholder) fullPlaceholder.classList.add('hidden');
         updateShortTimelinePlayButton();
         updateWorkflowProgress();
@@ -3483,7 +3491,9 @@
       if (isFullMode) state.selectedShortPreviewIdx = idx;
       else state.selectedClipIdx = idx;
       updateSelectedClipVideoPreview(idx);
-      const clipList = isFullMode && Array.isArray(proj.shortClipsCache) && proj.shortClipsCache.length ? proj.shortClipsCache : proj.clips;
+      // In Full mode, the preview and seek bar must use the full-source clip,
+      // never the cached Short clips that remain visible in the gallery list.
+      const clipList = proj.clips;
       const clip = clipList[idx] || clipList[0];
       document.getElementById('timelineStatusLabel').textContent = isFullMode ? 'Full Video · ' + formatTime(getSelectedClipBounds(proj.clips[0]).duration) : `Clip #${idx + 1} (${clip.score}% AI Score)`;
 
