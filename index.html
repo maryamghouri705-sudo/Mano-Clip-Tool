@@ -2140,18 +2140,16 @@
     }
     // Load the one shared editor state when switching into Full Video mode.
     function loadFullVideoEditingSettings(project) {
-      const settings=project?.editSettings||{};
-      const tuning=settings.effectTuning||project?.effectTuning||{};
-      const values={effectStrength:tuning.strength??100,effectLight:tuning.light??100,effectContrast:tuning.contrast??100,effectColor:tuning.color??100,effectWarmth:tuning.warmth??0,overlayText:settings.overlayText??'',overlayLanguage:settings.overlayLanguage??'en',overlayPosition:settings.overlayPosition??'bottom'};
+      const mode=project?.videoMode||'short',settings=getModeEditingSettings(project,mode);
+      const tuning=settings.effectTuning||{};
+      const values={effectStrength:tuning.strength??100,effectLight:tuning.light??settings.brightness??100,effectContrast:tuning.contrast??settings.contrast??100,effectColor:tuning.color??settings.saturation??100,effectWarmth:tuning.warmth??settings.warmth??0,overlayText:settings.overlayText??'',overlayLanguage:settings.overlayLanguage??'en',overlayPosition:settings.overlayPosition??'bottom'};
       Object.entries(values).forEach(([id,value])=>{const el=document.getElementById(id);if(el)el.value=value;});
       const effects=Array.isArray(settings.effects)?settings.effects:(settings.effect&&settings.effect!=='none'?[settings.effect]:[]);
       document.querySelectorAll('[data-video-effect]').forEach(button=>{
         const active=effects.includes(button.dataset.videoEffect)||(button.dataset.videoEffect==='none'&&!effects.length);
-        button.classList.toggle('selected',active);
-        button.classList.toggle('border-violet-400/60',active&&button.dataset.videoEffect!=='none');
-        button.classList.toggle('bg-violet-500/15',active&&button.dataset.videoEffect!=='none');
-        button.classList.toggle('border-white/10',!active);
+        button.classList.toggle('selected',active);button.classList.toggle('border-violet-400/60',active&&button.dataset.videoEffect!=='none');button.classList.toggle('bg-violet-500/15',active&&button.dataset.videoEffect!=='none');button.classList.toggle('border-white/10',!active);
         if(active&&button.dataset.videoEffect==='none')button.classList.add('border-cyan-400/60','bg-cyan-500/15');
+        if(!active)button.classList.remove('border-cyan-400/60','bg-cyan-500/15');
       });
       updateEditingTextPreview();
     }
@@ -2959,6 +2957,7 @@
       if (proj.videoMode !== 'full' && Array.isArray(proj.clips)) proj.shortClipsCache = proj.clips.slice();
       // Activate Full mode immediately so its circular workflow indicator starts on this click.
       proj.videoMode='full';
+      loadFullVideoEditingSettings(proj);
       const fullWorkflow=ensureWorkflowState(proj);
       fullWorkflow.fullVideo=false;
       fullWorkflow.progress.fullVideo=0;
@@ -3092,6 +3091,7 @@
       const proj=getActiveProject(); if(!proj) return;
       if (proj.videoMode==='full' && Array.isArray(proj.shortClipsCache)) proj.clips=proj.shortClipsCache;
       proj.videoMode='short';
+      loadFullVideoEditingSettings(proj);
       const modeWorkflow=ensureWorkflowState(proj);
       modeWorkflow.fullVideo=false; modeWorkflow.progress.fullVideo=0; modeWorkflow.stage=1;
       const shortBtn=document.getElementById('shortVideoModeBtn'), fullBtn=document.getElementById('fullVideoModeBtn');
