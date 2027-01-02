@@ -445,6 +445,20 @@
       height:6px !important;
       border-radius:9999px !important;
     }
+
+    /* Match the two timeline housings exactly, regardless of preview-column width. */
+    #studioView #fullPreviewTimeline,
+    #studioView #shortPreviewTimeline {
+      width:100% !important;
+      max-width:420px !important;
+      min-width:0 !important;
+      min-height:54px !important;
+      box-sizing:border-box !important;
+      align-self:center !important;
+      margin-left:auto !important;
+      margin-right:auto !important;
+      border-width:1px !important;
+    }
 </style>
 </head>
 <body class="h-screen min-h-0 overflow-hidden flex flex-col antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
