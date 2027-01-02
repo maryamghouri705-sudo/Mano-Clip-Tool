@@ -1061,7 +1061,7 @@
               <button type="button" class="mano-workspace-tool" onclick="manoDeleteSelected()">⌫ Delete</button>
               <select id="manoNewTrackType" class="mano-workspace-tool" aria-label="New track type"><option value="video">Video track</option><option value="audio">Audio track</option><option value="effect">Effects track</option><option value="text">Text track</option></select><button type="button" class="mano-workspace-tool" onclick="manoAddTrack()">＋ Add Track</button><button type="button" id="manoToggleToolsBtn" onclick="toggleManoToolsSidebar()" aria-expanded="true" aria-controls="manoToolsSidebar" class="mano-workspace-tool mano-tools-toggle">◀ Tools</button>
             </div>
-            <input id="manoTimelineMediaInput" type="file" accept="video/*,audio/*,image/*" multiple class="hidden" onchange="manoImportTimelineMedia(this.files);this.value=''">
+            <input id="manoTimelineMediaInput" type="file" accept="video/*,audio/*,image/*" multiple class="hidden" onchange="manoImportTimelineMedia(this)">
           </div>
           <div class="flex flex-wrap items-center gap-2 px-2 py-1.5 border-b border-slate-700/60 bg-[#0c1728] text-[9px]">
             <span class="text-slate-400">PLAYHEAD</span><input id="manoTimelinePlayhead" type="range" min="0" max="100" value="0" class="w-28 accent-emerald-400" oninput="manoSeekTimeline(this.value)">
@@ -5109,7 +5109,8 @@
         const row=document.createElement('div');row.className='mano-track-row';row.dataset.track=def.id;
         const label=document.createElement('div');label.className='mano-track-label'+(def.type==='audio'?' audio':'');
         const code=document.createElement('b');code.textContent=def.id;const name=document.createElement('span');name.textContent=def.label;
-        label.append(code,name);const lane=document.createElement('div');lane.className='mano-track-lane'+(def.type==='audio'?' audio-lane':'');
+        const remove=document.createElement('button');remove.type='button';remove.className='mano-workspace-tool';remove.textContent='×';remove.title='Delete this track';remove.setAttribute('aria-label','Delete '+def.label);remove.style.marginLeft='auto';remove.style.padding='1px 5px';remove.onclick=e=>{e.stopPropagation();manoDeleteTrack(def.id);};
+        label.append(code,name,remove);const lane=document.createElement('div');lane.className='mano-track-lane'+(def.type==='audio'?' audio-lane':'');
         row.append(label,lane);root.appendChild(row);
       });
       root.querySelectorAll('.mano-track-row').forEach(row=>{
@@ -5149,18 +5150,44 @@
       const items=manoProjectTimeline(),end=items.filter(x=>x.track==='V3').reduce((m,x)=>Math.max(m,x.start+x.duration),0);
       const item={id:'mt-'+Date.now(),kind:'text',track:'V3',label:text.slice(0,32),text,start:end,duration:5};items.push(item);manoTimelineSelectedId=item.id;manoCommitTimeline('Title added to V3');
     }
-    function manoImportTimelineMedia(fileList){
-      const files=Array.from(fileList||[]);if(!files.length)return;
+    function manoImportTimelineMedia(source){
+      const input=source&&source.files?source:null;
+      const files=Array.from(input?input.files:(source||[]));
+      if(input)input.value='';
+      if(!files.length)return;
+      if(!getActiveProject()){showToast('Please open a project in Studio before importing media.');return;}
       const items=manoProjectTimeline();
+      let added=0;
       files.forEach(file=>{
+        if(!file||typeof file!=='object')return;
+        const name=String(file.name||'Imported media');
+        const ext=(name.split('.').pop()||'').toLowerCase();
+        const audio=(file.type||'').startsWith('audio/')||['mp3','wav','m4a','aac','ogg','flac'].includes(ext);
+        const image=(file.type||'').startsWith('image/')||['jpg','jpeg','png','gif','webp','bmp'].includes(ext);
+        const video=(file.type||'').startsWith('video/')||['mp4','mov','m4v','webm','avi','mkv','mpeg','mpg','3gp'].includes(ext);
+        if(!audio&&!image&&!video){showToast('Unsupported media file: '+name);return;}
         const url=URL.createObjectURL(file);manoTimelineObjectUrls.add(url);
-        const audio=file.type.startsWith('audio/'),image=file.type.startsWith('image/');
         const track=audio?'A3':image?'V2':'V1',kind=audio?'audio':image?'image':'video';
-        const end=items.filter(x=>x.track===track).reduce((m,x)=>Math.max(m,x.start+x.duration),0);
-        items.push({id:'mt-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),kind,track,label:file.name,start:end,duration:audio?30:10,src:url,localOnly:true});
+        const end=items.filter(x=>x.track===track).reduce((m,x)=>Math.max(m,(Number(x.start)||0)+(Number(x.duration)||1)),0);
+        items.push({id:'mt-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),kind,track,label:name,start:end,duration:audio?30:10,src:url,localOnly:true,fileType:file.type||kind});
+        added++;
       });
-      manoTimelineSelectedId=items[items.length-1]?.id||null;manoCommitTimeline(files.length+' local file(s) added');
-      showToast(files.length+' media file(s) added. Local imported files remain available in this browser session.');
+      if(!added)return;
+      manoTimelineSelectedId=items[items.length-1]?.id||null;
+      manoCommitTimeline(added+' local media file(s) added');
+      showToast(added+' media file(s) added to '+(items[items.length-1]?.track||'timeline')+'. Select the clip to edit it.');
+    }
+    function manoDeleteTrack(trackId){
+      const p=getActiveProject();if(!p||!Array.isArray(p.manoTimelineExtraTracks))return;
+      const def=p.manoTimelineExtraTracks.find(x=>x.id===trackId);if(!def)return;
+      if(!confirm('Delete '+def.label+' and any clips on this track?'))return;
+      p.manoTimelineExtraTracks=p.manoTimelineExtraTracks.filter(x=>x.id!==trackId);
+      const items=manoProjectTimeline();
+      for(let i=items.length-1;i>=0;i--)if(items[i].track===trackId)items.splice(i,1);
+      if(manoTimelineSelectedId&& !items.some(x=>x.id===manoTimelineSelectedId))manoTimelineSelectedId=null;
+      const row=document.querySelector('#manoTimelineTracks .mano-track-row[data-track="'+trackId+'"]');if(row)row.remove();
+      manoCommitTimeline(def.label+' deleted');
+      showToast(def.label+' and its clips deleted.');
     }
     function manoSplitSelected(){
       const items=manoProjectTimeline(),i=items.findIndex(x=>x.id===manoTimelineSelectedId);if(i<0){showToast('Select a timeline clip first.');return;}
