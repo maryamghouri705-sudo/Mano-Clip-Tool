@@ -559,6 +559,11 @@
     }
   </style>
 <style>
+/* Dynamic track growth: new audio/video/effect layers extend the editor downward. */
+#manoMultitrackWorkspace{max-height:none!important}
+#manoTimelineScroll{max-height:none!important;overflow:auto!important}
+#manoTimelineTracks{min-height:0}
+#manoTimelineTracks .mano-track-row{flex:0 0 24px}
 /* Compact the multitrack editor so the Selected Short Preview seek timeline remains visible above it. */
 #manoMultitrackWorkspace{max-height:292px!important;min-height:0!important}
 #manoMultitrackWorkspace>.flex:first-child{padding-top:5px!important;padding-bottom:5px!important;gap:5px!important}
@@ -1054,7 +1059,7 @@
               <button type="button" class="mano-workspace-tool" onclick="manoAddTitle()">T Text</button>
               <button type="button" class="mano-workspace-tool" onclick="manoSplitSelected()">✂ Split</button>
               <button type="button" class="mano-workspace-tool" onclick="manoDeleteSelected()">⌫ Delete</button>
-              <button type="button" id="manoToggleToolsBtn" onclick="toggleManoToolsSidebar()" aria-expanded="true" aria-controls="manoToolsSidebar" class="mano-workspace-tool mano-tools-toggle">◀ Tools</button>
+              <select id="manoNewTrackType" class="mano-workspace-tool" aria-label="New track type"><option value="video">Video track</option><option value="audio">Audio track</option><option value="effect">Effects track</option><option value="text">Text track</option></select><button type="button" class="mano-workspace-tool" onclick="manoAddTrack()">＋ Add Track</button><button type="button" id="manoToggleToolsBtn" onclick="toggleManoToolsSidebar()" aria-expanded="true" aria-controls="manoToolsSidebar" class="mano-workspace-tool mano-tools-toggle">◀ Tools</button>
             </div>
             <input id="manoTimelineMediaInput" type="file" accept="video/*,audio/*,image/*" multiple class="hidden" onchange="manoImportTimelineMedia(this.files);this.value=''">
           </div>
@@ -5074,6 +5079,19 @@
       if(!Array.isArray(p.manoTimeline))p.manoTimeline=[];
       return p.manoTimeline;
     }
+    function manoAddTrack(){
+      const p=getActiveProject();if(!p)return;
+      if(!Array.isArray(p.manoTimelineExtraTracks))p.manoTimelineExtraTracks=[];
+      const type=document.getElementById('manoNewTrackType')?.value||'video';
+      const prefix=type==='audio'?'A':type==='effect'?'FX':type==='text'?'T':'V';
+      const used=[...document.querySelectorAll('#manoTimelineTracks .mano-track-row')].map(r=>r.dataset.track);
+      let n=type==='effect'?2:4,id='';do{id=prefix+n;n++;}while(used.includes(id)||p.manoTimelineExtraTracks.some(x=>x.id===id));
+      const label=type==='audio'?'Audio layer '+(n-1):type==='effect'?'Effect layer '+(n-1):type==='text'?'Text layer '+(n-1):'Video layer '+(n-1);
+      p.manoTimelineExtraTracks.push({id,label,type});
+      manoCommitTimeline(label+' added'); 
+      const scroller=document.getElementById('manoTimelineScroll');if(scroller)scroller.scrollTop=scroller.scrollHeight;
+      showToast(label+' added below the existing tracks.');
+    }
     function manoDurationSeconds(value){
       if(typeof value==='number')return Math.max(1,value);
       const parts=String(value||'0:30').split(':').map(Number);
@@ -5085,6 +5103,15 @@
     function manoRenderTimeline(){
       const p=getActiveProject(),root=document.getElementById('manoTimelineTracks');if(!p||!root)return;
       const items=manoProjectTimeline(),span=manoTimelineSpan(),width=Math.max(760,Math.ceil(span*18));
+      const extra=Array.isArray(p.manoTimelineExtraTracks)?p.manoTimelineExtraTracks:[];
+      extra.forEach(def=>{
+        if(root.querySelector('.mano-track-row[data-track="'+def.id+'"]'))return;
+        const row=document.createElement('div');row.className='mano-track-row';row.dataset.track=def.id;
+        const label=document.createElement('div');label.className='mano-track-label'+(def.type==='audio'?' audio':'');
+        const code=document.createElement('b');code.textContent=def.id;const name=document.createElement('span');name.textContent=def.label;
+        label.append(code,name);const lane=document.createElement('div');lane.className='mano-track-lane'+(def.type==='audio'?' audio-lane':'');
+        row.append(label,lane);root.appendChild(row);
+      });
       root.querySelectorAll('.mano-track-row').forEach(row=>{
         const lane=row.querySelector('.mano-track-lane');if(!lane)return;
         lane.style.width=width+'px';lane.innerHTML='';
