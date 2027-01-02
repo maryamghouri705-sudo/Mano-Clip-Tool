@@ -718,6 +718,13 @@
               <div class="space-y-1"><div class="flex justify-between text-[10px]"><label for="audioBass" class="font-bold text-slate-300">Bass</label><output id="audioBassValue" class="text-slate-300">0 dB</output></div><input id="audioBass" type="range" min="-6" max="6" value="0" oninput="updateAudioMasterControl('bass',this.value)" class="w-full accent-cyan-400"></div>
               <div class="space-y-1"><div class="flex justify-between text-[10px]"><label for="audioPresence" class="font-bold text-slate-300">Presence</label><output id="audioPresenceValue" class="text-slate-300">2 dB</output></div><input id="audioPresence" type="range" min="-2" max="6" value="2" oninput="updateAudioMasterControl('presence',this.value)" class="w-full accent-violet-400"></div>
             </div>
+            <div class="grid grid-cols-2 gap-3 rounded-lg border border-white/10 bg-black/15 p-2">
+              <div class="space-y-1"><div class="flex justify-between text-[10px]"><label for="audioWarmth" class="font-bold text-amber-200">Warmth</label><output id="audioWarmthValue" class="text-amber-200">20%</output></div><input id="audioWarmth" type="range" min="0" max="100" value="20" oninput="updateAudioMasterControl('warmth',this.value)" class="w-full accent-amber-400"></div>
+              <div class="space-y-1"><div class="flex justify-between text-[10px]"><label for="audioCompressor" class="font-bold text-cyan-200">Compressor</label><output id="audioCompressorValue" class="text-cyan-200">35%</output></div><input id="audioCompressor" type="range" min="0" max="100" value="35" oninput="updateAudioMasterControl('compressor',this.value)" class="w-full accent-cyan-400"></div>
+              <div class="space-y-1"><div class="flex justify-between text-[10px]"><label for="audioDeEsser" class="font-bold text-violet-200">De-Esser</label><output id="audioDeEsserValue" class="text-violet-200">25%</output></div><input id="audioDeEsser" type="range" min="0" max="100" value="25" oninput="updateAudioMasterControl('deesser',this.value)" class="w-full accent-violet-400"></div>
+              <div class="space-y-1"><div class="flex justify-between text-[10px]"><label for="audioLimiter" class="font-bold text-emerald-200">Limiter</label><output id="audioLimiterValue" class="text-emerald-200">ON</output></div><input id="audioLimiter" type="range" min="0" max="1" step="1" value="1" oninput="updateAudioMasterControl('limiter',this.value)" class="w-full accent-emerald-400"></div>
+            </div>
+            <p class="text-[9px] text-slate-500">Warmth softens tone · Compressor evens volume · De-Esser softens sharp S sounds · Limiter helps prevent peaks.</p>
             <div class="flex items-center justify-between gap-2"><span id="audioMasterSaveStatus" class="text-[9px] text-emerald-300">Settings saved separately for this mode</span><button type="button" onclick="resetAudioMasterSettings()" class="rounded-lg border border-white/15 px-3 py-1.5 text-[10px] font-bold text-slate-300 hover:bg-white/5">Reset audio</button></div>
           </div>
         </section>
@@ -2342,15 +2349,15 @@
       showToast('Shared color and effect settings reset to original.');
     }
 
-    const AUDIO_MASTER_DEFAULTS={noise:35,clarity:55,volume:100,bass:0,presence:2};
+    const AUDIO_MASTER_DEFAULTS={noise:35,clarity:55,volume:100,bass:0,presence:2,warmth:20,compressor:35,deesser:25,limiter:1};
     function getAudioMasterSettings(project=getActiveProject(),mode=project?.videoMode||'short'){
       const saved=project?.audioMastering?.[mode]||{};
       return {...AUDIO_MASTER_DEFAULTS,...saved};
     }
     function syncAudioMasterPanel(){
       const p=getActiveProject(),mode=p?.videoMode==='full'?'full':'short',v=getAudioMasterSettings(p,mode);
-      const map={noise:'audioNoiseReduction',clarity:'audioVoiceClarity',volume:'audioMasterVolume',bass:'audioBass',presence:'audioPresence'};
-      Object.entries(map).forEach(([key,id])=>{const el=document.getElementById(id),out=document.getElementById(id+'Value');if(el)el.value=v[key];if(out)out.textContent=key==='bass'||key==='presence'?v[key]+' dB':v[key]+'%';});
+      const map={noise:'audioNoiseReduction',clarity:'audioVoiceClarity',volume:'audioMasterVolume',bass:'audioBass',presence:'audioPresence',warmth:'audioWarmth',compressor:'audioCompressor',deesser:'audioDeEsser',limiter:'audioLimiter'};
+      Object.entries(map).forEach(([key,id])=>{const el=document.getElementById(id),out=document.getElementById(id+'Value');if(el)el.value=v[key];if(out)out.textContent=key==='bass'||key==='presence'?v[key]+' dB':key==='limiter'?(Number(v[key])?'ON':'OFF'):v[key]+'%';});
       const badge=document.getElementById('audioMasterModeBadge');if(badge)badge.textContent=mode==='full'?'FULL VIDEO AUDIO':'SHORT AUDIO';
     }
     function updateAudioMasterControl(key,value){
@@ -2358,13 +2365,13 @@
       setAudioMasterActive(true);
       const mode=p.videoMode==='full'?'full':'short',settings=getAudioMasterSettings(p,mode);
       settings[key]=Number(value);p.audioMastering={...(p.audioMastering||{}),[mode]:settings};
-      const id={noise:'audioNoiseReduction',clarity:'audioVoiceClarity',volume:'audioMasterVolume',bass:'audioBass',presence:'audioPresence'}[key];
-      const out=document.getElementById(id+'Value');if(out)out.textContent=key==='bass'||key==='presence'?value+' dB':value+'%';
+      const id={noise:'audioNoiseReduction',clarity:'audioVoiceClarity',volume:'audioMasterVolume',bass:'audioBass',presence:'audioPresence',warmth:'audioWarmth',compressor:'audioCompressor',deesser:'audioDeEsser',limiter:'audioLimiter'}[key];
+      const out=document.getElementById(id+'Value');if(out)out.textContent=key==='bass'||key==='presence'?value+' dB':key==='limiter'?(Number(value)?'ON':'OFF'):value+'%';
       saveEditingAutosave(p);
       const status=document.getElementById('audioMasterSaveStatus');if(status)status.textContent=(mode==='full'?'Full video':'Short')+' audio settings saved';
     }
     function setAudioMasterPreset(preset){
-      const values=preset==='voice'?{noise:48,clarity:72,volume:105,bass:-1,presence:4}:{...AUDIO_MASTER_DEFAULTS};
+      const values=preset==='voice'?{noise:48,clarity:72,volume:105,bass:-1,presence:4,warmth:35,compressor:55,deesser:35,limiter:1}:{...AUDIO_MASTER_DEFAULTS};
       Object.entries(values).forEach(([key,value])=>updateAudioMasterControl(key,value));syncAudioMasterPanel();
     }
     function resetAudioMasterSettings(){
@@ -2394,11 +2401,14 @@
       const high=context.createBiquadFilter();high.type='highpass';high.frequency.value=75+(settings.noise/80)*145;high.Q.value=0.707;
       const low=context.createBiquadFilter();low.type='lowpass';low.frequency.value=19000-(settings.noise/80)*5000;
       const bass=context.createBiquadFilter();bass.type='lowshelf';bass.frequency.value=160;bass.gain.value=settings.bass;
+      const warmth=context.createBiquadFilter();warmth.type='lowshelf';warmth.frequency.value=320;warmth.gain.value=(settings.warmth-20)*0.045;
       const presence=context.createBiquadFilter();presence.type='peaking';presence.frequency.value=3200;presence.Q.value=0.85;presence.gain.value=settings.presence+(settings.clarity/100)*1.5;
-      const comp=context.createDynamicsCompressor();comp.threshold.value=-18-(settings.clarity/100)*8;comp.knee.value=18;comp.ratio.value=2+(settings.clarity/100)*3;comp.attack.value=0.008;comp.release.value=0.22;
+      const deesser=context.createBiquadFilter();deesser.type='peaking';deesser.frequency.value=6500;deesser.Q.value=1.4;deesser.gain.value=-(settings.deesser/100)*9;
+      const comp=context.createDynamicsCompressor();const compAmt=settings.compressor/100;comp.threshold.value=-12-compAmt*18;comp.knee.value=18-compAmt*12;comp.ratio.value=1.5+compAmt*6;comp.attack.value=0.008;comp.release.value=0.22;
+      const limiter=context.createDynamicsCompressor();limiter.threshold.value=settings.limiter?-2:0;limiter.knee.value=0;limiter.ratio.value=settings.limiter?20:1;limiter.attack.value=0.003;limiter.release.value=0.08;
       const gain=context.createGain();gain.gain.value=Math.min(1.5,settings.volume/100);
       const destination=context.createMediaStreamDestination();
-      source.connect(high);high.connect(low);low.connect(bass);bass.connect(presence);presence.connect(comp);comp.connect(gain);gain.connect(destination);
+      source.connect(high);high.connect(low);low.connect(bass);bass.connect(warmth);warmth.connect(presence);presence.connect(deesser);deesser.connect(comp);comp.connect(limiter);limiter.connect(gain);gain.connect(destination);
       return destination.stream.getAudioTracks();
     }
 
