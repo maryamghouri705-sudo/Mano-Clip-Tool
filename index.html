@@ -223,8 +223,8 @@
         flex:0 0 19px; width:19px !important; height:19px !important;
         min-width:19px; border-width:1.5px; font-size:9px;
       }
-      #audioMasterQuickBtn { flex:0 0 32px; width:32px; height:32px; min-width:32px; margin:0; }
-      #audioMasterQuickBtn[aria-pressed="true"] { background:linear-gradient(135deg,#7c3aed 0%,#d946ef 52%,#06b6d4 100%) !important; color:#fff !important; border:2px solid #f5d0fe !important; box-shadow:0 0 0 3px rgba(192,132,252,.25),0 0 22px rgba(168,85,247,.8) !important; transform:scale(1.08); }
+      #audioMasterQuickBtn { flex:0 0 28px; width:28px; height:28px; min-width:28px; min-height:28px; margin:0; font-size:13px; }
+      #audioMasterQuickBtn[aria-pressed="true"] { transform:none !important; background:linear-gradient(135deg,#7c3aed 0%,#d946ef 52%,#06b6d4 100%) !important; color:#fff !important; border:2px solid #f5d0fe !important; box-shadow:0 0 0 3px rgba(192,132,252,.25),0 0 22px rgba(168,85,247,.8) !important; transform:none; }
       #audioMasterQuickBtn[aria-pressed="false"] { background:#1e293b !important; color:#cbd5e1 !important; border:2px solid #64748b !important; box-shadow:0 2px 8px rgba(0,0,0,.25) !important; }
       #studioView > header > button { flex:0 0 auto; }
       #studioView > div.grid {
@@ -249,7 +249,7 @@
         max-width:130px !important; height:231px !important; min-height:231px !important;
         max-height:231px !important;
       }
-      #studioView #timelinePanel { flex:0 0 auto; width:100%; min-width:0; margin-top:0; }
+      #studioView #timelinePanel { flex:0 0 auto; width:100%; min-width:0; margin-top:0; padding:3px 6px !important; gap:2px !important; }
       #studioView > div.grid > section:last-child {
         min-height:0; overflow-y:auto !important; overflow-x:hidden;
         scrollbar-width:thin; overscroll-behavior:contain;
@@ -694,28 +694,14 @@
               <span id="shortTimelineEnd" class="text-[9px] font-mono text-slate-500 shrink-0">0:00</span>
             </div>
           </div>
-          <div id="viralShortsContainer" class="flex-1 min-h-[100px] max-h-[220px] overflow-y-auto space-y-2 pr-1">
-            <!-- Generated clip selection cards appear here -->
+          <div class="w-full shrink-0 rounded-lg border border-emerald-400/25 bg-[#080d1a] p-2">
+            <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+              <select id="shortClipSelect" aria-label="Select clip to download" onchange="selectViralClip(Number(this.value))" class="min-w-0 h-10 rounded-lg border border-cyan-400/30 bg-[#101a2a] px-3 text-xs font-bold text-white outline-none focus:border-cyan-300">
+                <option value="0">Select Short 1</option>
+              </select>
+              <button id="shortDownloadButton" type="button" onclick="downloadNextShort()" class="min-w-[150px] min-h-10 px-4 py-2 rounded-lg emerald-cyan-btn text-slate-950 text-xs font-extrabold whitespace-nowrap cursor-pointer shadow-md">⬇ Download Selected Short</button>
+            </div>
           </div>
-          <div id="shortDownloader" class="w-full shrink-0 rounded-lg border border-emerald-400/25 bg-[#080d1a] px-2 py-1.5 space-y-1">
-            <div class="flex items-center justify-between gap-2 text-[9px]">
-              <span id="shortDownloadTitle" class="font-extrabold text-white">SHORT 1 · READY</span>
-              <span id="shortDownloadStatus" class="text-slate-400">Ready to download</span>
-            </div>
-            <div class="h-1.5 w-full rounded-full bg-slate-700 overflow-hidden">
-              <div id="shortDownloadProgress" class="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-200" style="width:0%"></div>
-            </div>
-            <div class="grid grid-cols-[minmax(0,1fr)_auto] items-stretch gap-2">
-              <div class="min-w-0 flex items-center gap-2 rounded-md bg-[#101a2a] border border-cyan-400/20 px-2 py-1">
-                <label for="zoomLevelSelect" class="text-[10px] font-bold text-slate-300 shrink-0">Short Zoom</label>
-                <input id="zoomLevelSelect" type="range" min="1" max="1.4" step="0.05" value="1" oninput="updateZoomPreview(this.value)" class="min-w-0 flex-1 accent-cyan-400 h-1.5 cursor-pointer" />
-                <span id="zoomLevelLabel" class="text-[10px] font-mono text-emerald-300 w-10 text-right">1.00x</span>
-              </div>
-              <div class="flex flex-col items-end justify-center gap-1 rounded-md bg-[#101a2a] border border-emerald-400/20 px-2 py-1">
-                <button id="shortDownloadButton" type="button" onclick="downloadNextShort()" class="px-3 py-1 rounded-md emerald-cyan-btn text-slate-950 text-[10px] font-extrabold whitespace-nowrap cursor-pointer">⬇ Download Short 1</button>
-                <span id="shortDownloadPercent" class="text-[8px] font-mono text-slate-500 self-end">0%</span>
-              </div>
-            </div>
           </div>
         </div>
         </div>
@@ -740,7 +726,7 @@
           </div>
 
           <!-- Interactive Track -->
-          <div id="timelineTrackBox" class="relative h-7 rounded-lg border border-dashed border-white/15 bg-[#080d1a] p-1 flex items-center justify-center gap-1 overflow-hidden">
+          <div id="timelineTrackBox" class="relative h-4 rounded-md border border-dashed border-white/15 bg-[#080d1a] px-1 flex items-center justify-center gap-1 overflow-hidden">
             <button onclick="startViralClippingEngine()" class="text-[11px] text-slate-400 hover:text-emerald-300 font-medium cursor-pointer">
               + Click "Start clipping" to extract viral segments
             </button>
@@ -3763,77 +3749,43 @@
 
     function renderViralShortsPanel() {
       const container = document.getElementById('viralShortsContainer');
+      const selector = document.getElementById('shortClipSelect');
       const proj = getActiveProject();
-      const displayClips = proj.videoMode === 'full' && Array.isArray(proj.shortClipsCache) && proj.shortClipsCache.length ? proj.shortClipsCache : proj.clips;
-      document.getElementById('shortsBadgeCount').textContent = `${displayClips.length} Shorts`;
+      if (!proj || !container || !selector) return;
+      const clips = Array.isArray(proj.clips) ? proj.clips : [];
+      const displayClips = proj.videoMode === 'full' && Array.isArray(proj.shortClipsCache) && proj.shortClipsCache.length ? proj.shortClipsCache : clips;
+      const badge = document.getElementById('shortsBadgeCount');
+      if (badge) badge.textContent = `${displayClips.length} Shorts`;
+      // Keep the lower workspace minimal: one clip selector beside one Download button.
+      const selectedIdx = proj.videoMode === 'full' ? (state.selectedShortPreviewIdx || 0) : (state.selectedClipIdx || 0);
+      selector.innerHTML = clips.map((clip, idx) => {
+        const label = proj.videoMode === 'full' ? 'Full Video' : `Short ${idx + 1}`;
+        const detail = proj.videoMode === 'full' ? '' : ` · ${clip.score || 0}%`;
+        return `<option value="${idx}" ${idx === selectedIdx ? 'selected' : ''}>${label}${detail}</option>`;
+      }).join('');
+      selector.disabled = clips.length <= 1;
       container.innerHTML = '';
-
-      displayClips.forEach((clip, idx) => {
-        const selected = idx === state.selectedClipIdx;
-        const dl = shortDownloadState[idx] || { status: 'idle', percent: 0, elapsed: 0, duration: state.clipLengthSec };
-        const card = document.createElement('div');
-        card.className = 'rounded-lg border border-emerald-400/20 bg-white/5 p-2 space-y-2';
-
-        const statusText = dl.status === 'done' ? '✓ Downloaded'
-          : dl.status === 'working' ? (dl.phase || 'Preparing video…')
-          : dl.status === 'error' ? 'Download failed'
-          : 'Ready to download';
-        const statusColor = dl.status === 'done' ? 'text-emerald-300'
-          : dl.status === 'error' ? 'text-rose-300'
-          : dl.status === 'working' ? 'text-cyan-300' : 'text-slate-400';
-        const progressColor = dl.status === 'done' ? 'bg-emerald-400' : 'bg-sky-400';
-
-        card.innerHTML = `
-          <div onclick="selectViralClip(${idx})" class="cursor-pointer space-y-1">
-            <div class="flex items-center justify-between">
-              <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold">🔥 ${clip.score}% AI Score</span>
-              <span class="text-[10px] font-mono text-slate-400">${proj.videoMode==='full'?'Complete Video':('Short '+(idx+1)+' · 0:'+state.clipLengthSec)}</span>
-            </div>
-            <div class="text-xs font-bold text-white leading-snug">#${idx + 1}: ${clip.hook}</div>
-            <div class="text-[10px] text-cyan-300">✦ ${state.captionStyle.toUpperCase()} Captions</div>
-          </div>
-          <div class="flex items-center justify-between gap-2">
-            <button onclick="selectViralClip(${idx})" class="px-2 py-1 rounded-md bg-white/10 hover:bg-white/15 text-[10px] font-bold text-white cursor-pointer">▶ Play</button>
-            <span id="shortStatus-${idx}" class="text-[10px] font-semibold ${statusColor}">${statusText}</span>
-            <span id="shortTime-${idx}" class="text-[10px] font-mono text-slate-400">${dl.status === 'working' ? formatTime(dl.elapsed) + ' / ' + formatTime(dl.duration) : dl.status === 'done' ? '100%' : ''}</span>
-          </div>
-          <div class="w-full h-1.5 rounded-full bg-slate-700/80 overflow-hidden" aria-label="Short ${idx + 1} download progress">
-            <div id="shortProgress-${idx}" class="h-full rounded-full ${progressColor} transition-all duration-200" style="width:${dl.percent}%"></div>
-          </div>
-          <div class="text-[9px] text-slate-500 flex justify-between">
-            <span id="shortPhase-${idx}">${statusText}</span>
-            <span id="shortPercent-${idx}">${dl.percent}%</span>
-          </div>
-        `;
-        container.appendChild(card);
-      });
-
       refreshShortDownloader();
     }
 
     function refreshShortDownloader() {
       const proj = getActiveProject();
-      const title = document.getElementById('shortDownloadTitle');
-      const status = document.getElementById('shortDownloadStatus');
-      const bar = document.getElementById('shortDownloadProgress');
-      const percent = document.getElementById('shortDownloadPercent');
       const button = document.getElementById('shortDownloadButton');
-      if (!proj || !proj.clips?.length || !title || !status || !bar || !percent || !button) return;
-      let idx = state.selectedClipIdx || 0;
-      if (shortDownloadState[idx]?.status === 'done') {
-        const next = proj.clips.findIndex((_, i) => shortDownloadState[i]?.status !== 'done');
-        if (next >= 0) idx = next;
-      }
+      const selector = document.getElementById('shortClipSelect');
+      if (!proj || !proj.clips?.length || !button) return;
+      const idx = proj.videoMode === 'full' ? (state.selectedShortPreviewIdx || 0) : (state.selectedClipIdx || 0);
       const dl = shortDownloadState[idx] || { status: 'idle', percent: 0 };
       const doneCount = proj.clips.filter((_, i) => shortDownloadState[i]?.status === 'done').length;
-      title.textContent = proj.videoMode === 'full' ? (dl.status === 'done' ? 'FULL VIDEO COMPLETE' : `FULL VIDEO · ${dl.status === 'working' ? 'RENDERING' : 'READY'}`) : (doneCount === proj.clips.length ? 'ALL SHORTS COMPLETE' : `SHORT ${idx + 1} · ${dl.status === 'working' ? 'DOWNLOADING' : 'READY'}`);
-      status.textContent = dl.status === 'done' ? 'Downloaded successfully' : dl.status === 'working' ? (dl.phase || 'Downloading…') : dl.status === 'error' ? 'Download failed · Retry' : `${doneCount} / ${proj.clips.length} downloaded`;
-      bar.style.width = `${dl.percent || 0}%`;
-      bar.className = `h-full rounded-full transition-all duration-200 ${dl.status === 'done' ? 'bg-emerald-400' : dl.status === 'error' ? 'bg-rose-400' : 'bg-gradient-to-r from-emerald-400 to-cyan-400'}`;
-      percent.textContent = `${dl.percent || 0}%`;
-      button.disabled = exportQueueRunning || dl.status === 'working' || doneCount === proj.clips.length;
-      button.textContent = proj.videoMode === 'full' ? (dl.status === 'done' ? '✓ Full Video Downloaded' : dl.status === 'working' ? 'Rendering Full Video…' : '⬇ Download Full Video') : (doneCount === proj.clips.length ? '✓ All Downloaded' : dl.status === 'working' ? 'Downloading…' : `⬇ Download Short ${idx + 1}`);
-      button.className = `px-3 py-1 rounded-md ${doneCount === proj.clips.length ? 'bg-emerald-500/20 text-emerald-300' : 'emerald-cyan-btn text-slate-950'} text-[10px] font-extrabold whitespace-nowrap cursor-pointer disabled:opacity-60`;
+      const allDone = doneCount === proj.clips.length;
+      button.disabled = exportQueueRunning || dl.status === 'working' || allDone;
+      if (proj.videoMode === 'full') {
+        button.textContent = dl.status === 'done' ? '✓ Full Video Downloaded' : dl.status === 'working' ? `Downloading Full Video · ${dl.percent || 0}%` : '⬇ Download Full Video';
+      } else {
+        button.textContent = allDone ? '✓ All Shorts Downloaded' : dl.status === 'working' ? `Downloading Short ${idx + 1} · ${dl.percent || 0}%` : dl.status === 'done' ? `✓ Short ${idx + 1} Downloaded` : dl.status === 'error' ? '↻ Retry Download' : '⬇ Download Selected Short';
+      }
+      button.className = 'w-full min-h-10 px-4 py-2 rounded-lg emerald-cyan-btn text-slate-950 text-xs font-extrabold whitespace-nowrap cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shadow-md';
+      button.setAttribute('aria-label', proj.videoMode === 'full' ? 'Download full video' : 'Download selected short');
+      if (selector) selector.value = String(idx);
     }
 
     async function downloadNextShort() {
