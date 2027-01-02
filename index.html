@@ -208,6 +208,8 @@
       #workflowProgressNav > span[id^="stepConnector"] { flex:0 0 18px; width:18px; }
       #workflowProgressNav [data-step-icon] { width:21px; height:21px; min-width:21px; border-width:1.5px; font-size:10px; }
       #audioMasterQuickBtn { width:34px; height:34px; min-width:34px; margin:0 2px; }
+      #audioMasterQuickBtn[aria-pressed="true"] { background:linear-gradient(135deg,#7c3aed 0%,#d946ef 52%,#06b6d4 100%) !important; color:#fff !important; border:2px solid #f5d0fe !important; box-shadow:0 0 0 3px rgba(192,132,252,.25),0 0 22px rgba(168,85,247,.8) !important; transform:scale(1.12); }
+      #audioMasterQuickBtn[aria-pressed="false"] { background:#1e293b !important; color:#cbd5e1 !important; border:2px solid #64748b !important; box-shadow:0 2px 8px rgba(0,0,0,.25) !important; }
       #studioView > header > button { flex:0 0 auto; }
       #studioView > div.grid { height:calc(100dvh - 64px); min-height:0; overflow:hidden; align-items:stretch; grid-template-rows:minmax(0,1fr); }
       #studioView > div.grid > section { height:100%; min-height:0; }
@@ -2353,6 +2355,7 @@
     }
     function updateAudioMasterControl(key,value){
       const p=getActiveProject();if(!p)return;
+      setAudioMasterActive(true);
       const mode=p.videoMode==='full'?'full':'short',settings=getAudioMasterSettings(p,mode);
       settings[key]=Number(value);p.audioMastering={...(p.audioMastering||{}),[mode]:settings};
       const id={noise:'audioNoiseReduction',clarity:'audioVoiceClarity',volume:'audioMasterVolume',bass:'audioBass',presence:'audioPresence'}[key];
@@ -2372,10 +2375,12 @@
     function setAudioMasterActive(active=true){
       const button=document.getElementById('audioMasterQuickBtn');if(!button)return;
       button.setAttribute('aria-pressed',active?'true':'false');
-      button.className='ml-1 w-9 h-9 shrink-0 rounded-full border-2 flex items-center justify-center text-base font-black transition-all duration-200 '+
-        (active
-          ? 'border-violet-200 bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 text-white shadow-lg shadow-violet-500/50 ring-2 ring-violet-300/40 scale-105'
-          : 'border-slate-500/70 bg-slate-800/80 text-slate-300 shadow hover:scale-105');
+      button.dataset.audioActive=active?'yes':'no';
+      button.style.setProperty('background',active?'linear-gradient(135deg,#7c3aed 0%,#d946ef 52%,#06b6d4 100%)':'#1e293b','important');
+      button.style.setProperty('color',active?'#ffffff':'#cbd5e1','important');
+      button.style.setProperty('border','2px solid '+(active?'#f5d0fe':'#64748b'),'important');
+      button.style.setProperty('box-shadow',active?'0 0 0 3px rgba(192,132,252,.25),0 0 22px rgba(168,85,247,.8)':'0 2px 8px rgba(0,0,0,.25)','important');
+      button.style.transform=active?'scale(1.12)':'scale(1)';
       button.title=active?'Audio Master active — audio controls selected':'Open Audio Mastering';
     }
     function openAudioMasterPanel(){
