@@ -446,18 +446,26 @@
       border-radius:9999px !important;
     }
 
-    /* Match the two timeline housings exactly, regardless of preview-column width. */
+    /* Equalize timeline WIDTH only; preserve each timeline's original height and padding. */
     #studioView #fullPreviewTimeline,
     #studioView #shortPreviewTimeline {
+      display:block !important;
       width:100% !important;
-      max-width:420px !important;
+      max-width:none !important;
       min-width:0 !important;
-      min-height:54px !important;
       box-sizing:border-box !important;
-      align-self:center !important;
-      margin-left:auto !important;
-      margin-right:auto !important;
+      align-self:stretch !important;
+      margin-left:0 !important;
+      margin-right:0 !important;
       border-width:1px !important;
+    }
+    #studioView #shortPreviewTimeline {
+      min-height:38px !important;
+      padding:5px 8px !important;
+    }
+    #studioView #fullPreviewTimeline {
+      min-height:42px !important;
+      padding:7px 10px !important;
     }
 </style>
 </head>
