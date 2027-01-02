@@ -419,6 +419,8 @@
     #studioView #timelinePanel { display:none !important; }
 
 #studioView #shortPreviewTimeline{display:block!important;width:100%!important;box-sizing:border-box!important;margin:4px 0 0!important;min-height:38px!important;padding:5px 8px!important}#studioView #shortPreviewTimeline #shortTimelinePlayBtn{width:26px!important;height:26px!important}#studioView #sharedPreviewTimeline{display:none!important}#studioView #timelinePanel{display:none!important}
+
+#studioView #fullPreviewTimeline{display:block!important;width:100%!important;box-sizing:border-box!important;margin:4px 0 0!important;min-height:42px!important;padding:7px 10px!important}#studioView #fullPreviewTimeline input[type="range"]{width:100%;cursor:pointer}
 </style>
 </head>
 <body class="h-screen min-h-0 overflow-hidden flex flex-col antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
@@ -795,19 +797,17 @@
               </div>
             </div>
           </div>
-
-          <!-- Bottom Player Transport + Loudness/Volume Controls -->
-          <div class="w-full mt-auto pt-2 space-y-1.5">
+          <div id="fullPreviewTimeline" class="w-full rounded-lg bg-[#080d1a] border border-cyan-400/25 px-3 py-2 space-y-1.5 shrink-0">
+            <div class="flex items-center justify-between text-[9px] font-mono text-slate-400"><span>FULL VIDEO TIMELINE</span><span id="timeReadout">0:00 / 0:30</span></div>
             <div class="flex items-center gap-2.5">
-              <!-- Play / Pause Button -->
-              <button id="mainPlayPauseBtn" onclick="togglePlayerAudioAndPlayback()" class="w-8 h-8 rounded-lg emerald-cyan-btn text-slate-950 flex items-center justify-center font-black text-xs cursor-pointer shrink-0 shadow">
-                ▶
-              </button>
-
-              <!-- Main playback scrubber stays directly below the original video. -->
-              <input id="playerSeekSlider" type="range" min="0" max="100" value="0" oninput="scrubPlayer(this.value)" class="flex-1 accent-emerald-400 h-1.5 bg-white/10 rounded-lg cursor-pointer" />
-              <span id="timeReadout" class="text-[11px] font-mono text-slate-300 shrink-0">0:00 / 0:30</span>
+              <button id="mainPlayPauseBtn" onclick="togglePlayerAudioAndPlayback()" class="w-8 h-8 rounded-lg emerald-cyan-btn text-slate-950 flex items-center justify-center font-black text-xs cursor-pointer shrink-0 shadow">▶</button>
+              <input id="playerSeekSlider" type="range" min="0" max="100" value="0" oninput="scrubPlayer(this.value)" class="flex-1 accent-emerald-400 h-1.5 bg-white/10 rounded-lg cursor-pointer" aria-label="Seek full video timeline" />
             </div>
+          </div>
+
+          <!-- Bottom Player Loudness/Volume Controls -->
+          <div class="w-full mt-auto pt-2 space-y-1.5">
+
 
             <!-- Dedicated Audio Loudness Row (Guarantees clear volume control) -->
             <div class="flex items-center justify-between px-3 py-1.5 rounded-xl bg-[#080d1a] border border-white/5">
