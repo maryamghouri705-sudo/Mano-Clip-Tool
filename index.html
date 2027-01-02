@@ -558,6 +558,27 @@
       #studioView #manoPreviewGrid {grid-template-columns:minmax(0,1fr) !important;}
     }
   </style>
+<style>
+/* Compact the multitrack editor so the Selected Short Preview seek timeline remains visible above it. */
+#manoMultitrackWorkspace{max-height:292px!important;min-height:0!important}
+#manoMultitrackWorkspace>.flex:first-child{padding-top:5px!important;padding-bottom:5px!important;gap:5px!important}
+#manoMultitrackWorkspace .mano-workspace-tool{padding:3px 6px!important;font-size:9px!important}
+#manoMultitrackWorkspace>.flex:nth-child(2){min-height:27px;padding-top:3px!important;padding-bottom:3px!important}
+#manoTimelinePlayhead{height:14px!important}
+#manoTimelineScroll{max-height:190px!important;overflow:auto!important}
+#manoTimelineRuler,.mano-timeline-ruler{height:20px!important;min-height:20px!important}
+#manoTimelineTracks .mano-track-row{height:24px!important;min-height:24px!important}
+#manoTimelineTracks .mano-track-label{gap:5px!important;padding-left:5px!important;padding-right:5px!important;font-size:8px!important}
+#manoTimelineTracks .mano-track-label b{width:20px!important;height:17px!important;font-size:8px!important}
+#manoTimelineTracks .mano-track-lane{padding-top:2px!important;padding-bottom:2px!important}
+#manoTimelineTracks .mano-timeline-clip{top:2px!important;height:19px!important;padding:1px 5px!important;font-size:8px!important}
+#manoMultitrackWorkspace>div:last-child{min-height:22px;padding-top:3px!important;padding-bottom:3px!important}
+@media(max-width:767px){
+ #manoMultitrackWorkspace{max-height:260px!important}
+ #manoTimelineScroll{max-height:165px!important}
+ #manoTimelineTracks .mano-track-row{height:21px!important;min-height:21px!important}
+}
+</style>
 </head>
 <body class="h-screen min-h-0 overflow-hidden flex flex-col antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
 
