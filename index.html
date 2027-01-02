@@ -199,29 +199,78 @@
 
   </style>
   <style>
-    /* Studio desktop alignment: keep workflow controls on one clean row and equalize panels. */
+    /* Stable studio layout: one workflow row, matched preview cards and a shared timeline. */
     @media (min-width: 1024px) {
       #studioView { height:100dvh; max-height:100dvh; overflow:hidden !important; }
-      #studioView > header { height:64px; min-height:64px; padding-left:14px; padding-right:14px; gap:12px; }
-      #workflowProgressNav { display:flex !important; align-items:center; justify-content:center; gap:clamp(7px,1vw,16px); min-width:0; }
-      #workflowProgressNav > div[id$="Pill"] { display:flex; align-items:center; gap:6px; white-space:nowrap; }
-      #workflowProgressNav > span[id^="stepConnector"] { flex:0 0 18px; width:18px; }
-      #workflowProgressNav [data-step-icon] { width:21px; height:21px; min-width:21px; border-width:1.5px; font-size:10px; }
-      #audioMasterQuickBtn { width:34px; height:34px; min-width:34px; margin:0 2px; }
-      #audioMasterQuickBtn[aria-pressed="true"] { background:linear-gradient(135deg,#7c3aed 0%,#d946ef 52%,#06b6d4 100%) !important; color:#fff !important; border:2px solid #f5d0fe !important; box-shadow:0 0 0 3px rgba(192,132,252,.25),0 0 22px rgba(168,85,247,.8) !important; transform:scale(1.12); }
+      #studioView > header { height:64px; min-height:64px; padding-left:14px; padding-right:14px; gap:8px; }
+      #workflowProgressNav {
+        display:flex !important; flex:1 1 auto; width:0; min-width:0; max-width:none;
+        align-items:center; justify-content:space-between; flex-wrap:nowrap;
+        gap:clamp(2px,.45vw,8px); overflow:visible; padding-left:2px; padding-right:2px;
+      }
+      #workflowProgressNav > [id$="Pill"] {
+        display:flex; flex:1 1 0; min-width:0; min-height:36px; align-items:center;
+        justify-content:center; gap:4px; padding:3px 2px; white-space:nowrap;
+        border:1px solid rgba(100,116,139,.28); border-radius:9px; background:rgba(15,23,42,.48);
+      }
+      #workflowProgressNav > [id$="Pill"] > span:last-child {
+        min-width:0; overflow:hidden; text-overflow:ellipsis; font-size:clamp(8px,.68vw,10px);
+      }
+      #workflowProgressNav > span[id^="stepConnector"] {
+        display:block !important; flex:0 0 clamp(4px,.55vw,9px); width:auto; height:1px;
+      }
+      #workflowProgressNav [data-step-icon] {
+        flex:0 0 19px; width:19px !important; height:19px !important;
+        min-width:19px; border-width:1.5px; font-size:9px;
+      }
+      #audioMasterQuickBtn { flex:0 0 32px; width:32px; height:32px; min-width:32px; margin:0; }
+      #audioMasterQuickBtn[aria-pressed="true"] { background:linear-gradient(135deg,#7c3aed 0%,#d946ef 52%,#06b6d4 100%) !important; color:#fff !important; border:2px solid #f5d0fe !important; box-shadow:0 0 0 3px rgba(192,132,252,.25),0 0 22px rgba(168,85,247,.8) !important; transform:scale(1.08); }
       #audioMasterQuickBtn[aria-pressed="false"] { background:#1e293b !important; color:#cbd5e1 !important; border:2px solid #64748b !important; box-shadow:0 2px 8px rgba(0,0,0,.25) !important; }
       #studioView > header > button { flex:0 0 auto; }
-      #studioView > div.grid { height:calc(100dvh - 64px); min-height:0; overflow:hidden; align-items:stretch; grid-template-rows:minmax(0,1fr); }
+      #studioView > div.grid {
+        display:grid; height:calc(100dvh - 64px); min-height:0; overflow:hidden;
+        align-items:stretch; grid-template-rows:minmax(0,1fr);
+      }
       #studioView > div.grid > section { height:100%; min-height:0; }
-      #studioView > div.grid > section:nth-child(2) { min-height:0; overflow:hidden; }
-      #studioView > div.grid > section:nth-child(2) > div.grid { height:100%; min-height:0; align-items:stretch; }
-      #studioView > div.grid > section:nth-child(2) > div.grid > div { height:100%; min-height:0; }
-      #studioView > div.grid > section:last-child { overflow-y:auto; scrollbar-width:thin; }
+      #studioView > div.grid > section:first-child { overflow-y:auto; scrollbar-width:thin; }
+      #studioView > div.grid > section:nth-child(2) {
+        display:flex; flex-direction:column; gap:6px; min-height:0; overflow:hidden;
+      }
+      #studioView > div.grid > section:nth-child(2) > div.grid {
+        flex:1 1 0; height:auto; min-height:0; align-items:stretch;
+        grid-template-rows:minmax(0,1fr);
+      }
+      #studioView > div.grid > section:nth-child(2) > div.grid > div {
+        height:100%; min-height:0; min-width:0; align-self:stretch;
+      }
+      #studioView #previewFrame { height:min(34vh,260px) !important; max-height:260px !important; }
+      #studioView #selectedClipPreviewFrame {
+        flex:0 0 231px !important; width:130px !important; min-width:130px !important;
+        max-width:130px !important; height:231px !important; min-height:231px !important;
+        max-height:231px !important;
+      }
+      #studioView #timelinePanel { flex:0 0 auto; width:100%; min-width:0; margin-top:0; }
+      #studioView > div.grid > section:last-child {
+        min-height:0; overflow-y:auto !important; overflow-x:hidden;
+        scrollbar-width:thin; overscroll-behavior:contain;
+      }
+      #studioView #audioMasterPanel { max-height:52vh; overflow-y:auto; }
       #studioView #editingToolsFolder { flex:0 0 auto; }
     }
     @media (max-width: 1023px) {
       #workflowProgressNav { flex-wrap:wrap; justify-content:center; }
-      #studioView > div.grid > section { min-height:420px; }
+      #studioView { height:auto; min-height:100dvh; max-height:none; overflow-y:auto !important; }
+      #studioView > div.grid {
+        display:flex; flex-direction:column; height:auto; min-height:0;
+        overflow:visible !important;
+      }
+      #studioView > div.grid > section { width:100%; height:auto; min-height:auto; overflow:visible; }
+      #studioView > div.grid > section:nth-child(2) { display:flex; flex-direction:column; overflow:visible; }
+      #studioView > div.grid > section:nth-child(2) > div.grid {
+        flex:none; height:auto; min-height:0; grid-template-rows:none; align-items:stretch;
+      }
+      #studioView #timelinePanel { width:100%; }
+      #studioView > div.grid > section:last-child { overflow:visible; }
     }
   </style>
 </head>
@@ -668,7 +717,9 @@
               </div>
             </div>
           </div>
-        <!-- Bottom Timeline Panel (Matching Capture 2 Ruler & Track) -->
+        </div>
+        </div>
+        <!-- Bottom Timeline Panel (shared below both preview cards) -->
         <div id="timelinePanel" class="sapphire-card rounded-lg px-2 py-1 space-y-0.5 shrink-0">
           <div class="flex items-center justify-between leading-none">
             <span class="text-[10px] font-extrabold text-white">Timeline</span>
@@ -694,10 +745,6 @@
               + Click "Start clipping" to extract viral segments
             </button>
           </div>
-        </div>
-        </div>
-
-
         </div>
       </section>
 
@@ -1137,11 +1184,12 @@
       ]
     };
     // IndexedDB project library: keep project data, original videos and completed exports on this device.
-    const MANO_DB_NAME='mano-clip-project-library'; let manoDbPromise=null, manoSaveBusy=false; const manoProjectSignatures=new Map(), manoVideoSaved=new Set(), manoExportCounts=new Map();
+    const MANO_DB_NAME='mano-clip-project-library'; let manoDbPromise=null, manoSaveBusy=false; const manoProjectSignatures=new Map(), manoVideoSaved=new Set(), manoExportCounts=new Map(), manoDeletingProjects=new Set();
     function openManoProjectDB(){if(manoDbPromise)return manoDbPromise;manoDbPromise=new Promise((resolve,reject)=>{if(!('indexedDB' in window)){reject(new Error('IndexedDB unavailable'));return;}const q=indexedDB.open(MANO_DB_NAME,2);q.onupgradeneeded=()=>{if(!q.result.objectStoreNames.contains('projects'))q.result.createObjectStore('projects',{keyPath:'id'});if(!q.result.objectStoreNames.contains('videos'))q.result.createObjectStore('videos',{keyPath:'id'});if(!q.result.objectStoreNames.contains('exports'))q.result.createObjectStore('exports',{keyPath:'key'});};q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});return manoDbPromise;}
     function projectProgressLabel(p){const w=p?.workflow||{};if(w.render||(p?.completedExports||[]).length)return 'Completed';const names=['Select Video','Viral Clips','Full Video','Editing','B-Roll','Rendering'];const i=Math.max(0,Math.min(5,Number(w.stage||0)));const k=['video','clips','fullVideo','edit','broll','render'][i];if(w.rendering||p?.brollProcessing)return names[i]+' · '+Math.max(1,Math.min(99,Number(w.progress?.[k]||0)))+'%';return(i>0||w.video)?'In progress · '+names[i]:'Saved · Ready to start';}
     async function saveProjectToLibrary(p){
-      if(!p?.id)return;const db=await openManoProjectDB();let videoBlob=p.sourceFile||null;
+      if(!p?.id||manoDeletingProjects.has(p.id))return;const db=await openManoProjectDB();let videoBlob=p.sourceFile||null;
+      if(manoDeletingProjects.has(p.id))return;
       if(!videoBlob&&p.videoUrl?.startsWith('blob:')&&!manoVideoSaved.has(p.id)){try{videoBlob=await(await fetch(p.videoUrl)).blob();}catch(_){}}
       const clean=JSON.parse(JSON.stringify(p,(k,v)=>['sourceFile','videoUrl','completedExports'].includes(k)||typeof v==='function'?undefined:v));
       const signature=JSON.stringify(clean);
@@ -1157,7 +1205,21 @@
         if(!result.projects.length)return;const restored=result.projects.map(row=>{const p=row.project||{};const blob=videos.get(row.id)||row.videoBlob||null;p.sourceFile=blob;p.videoUrl=blob?URL.createObjectURL(blob):null;p.completedExports=(exportsByProject.get(row.id)||row.outputs||[]).filter(Boolean);manoProjectSignatures.set(p.id,JSON.stringify(JSON.parse(JSON.stringify(p,(k,v)=>['sourceFile','videoUrl','completedExports'].includes(k)?undefined:v))));if(blob)manoVideoSaved.add(p.id);manoExportCounts.set(p.id,p.completedExports.length);return p;});
         const ids=new Set(restored.map(p=>p.id));state.projects=[...restored,...state.projects.filter(p=>!ids.has(p.id))];renderProjectsGrid();const el=document.getElementById('projectLibrarySaveStatus');if(el)el.textContent=restored.length+' saved project(s) restored';
       }catch(e){console.warn('Project restore:',e);}}
-    async function deleteProjectFromLibrary(projectId){try{const db=await openManoProjectDB();await new Promise((resolve,reject)=>{const tx=db.transaction(['projects','videos','exports'],'readwrite');tx.objectStore('projects').delete(projectId);tx.objectStore('videos').delete(projectId);const store=tx.objectStore('exports'),q=store.getAll();q.onsuccess=()=>q.result.filter(x=>x.projectId===projectId).forEach(x=>store.delete(x.key));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});manoProjectSignatures.delete(projectId);manoVideoSaved.delete(projectId);manoExportCounts.delete(projectId);}catch(e){console.warn('Project delete from local library failed:',e);}}
+    async function deleteProjectFromLibrary(projectId){
+      const db=await openManoProjectDB();
+      await new Promise((resolve,reject)=>{
+        const tx=db.transaction(['projects','videos','exports'],'readwrite');
+        tx.objectStore('projects').delete(projectId);
+        tx.objectStore('videos').delete(projectId);
+        const store=tx.objectStore('exports'),q=store.getAll();
+        q.onsuccess=()=>q.result.filter(item=>item.projectId===projectId).forEach(item=>store.delete(item.key));
+        q.onerror=()=>reject(q.error||new Error('Could not read saved exports for deletion.'));
+        tx.oncomplete=resolve;
+        tx.onerror=()=>reject(tx.error||new Error('Project library deletion failed.'));
+        tx.onabort=()=>reject(tx.error||new Error('Project library deletion was cancelled.'));
+      });
+      manoProjectSignatures.delete(projectId);manoVideoSaved.delete(projectId);manoExportCounts.delete(projectId);
+    }
     function downloadSavedProjectExport(projectId,index,event){if(event){event.preventDefault();event.stopPropagation();}const p=state.projects.find(x=>x.id===projectId),item=p?.completedExports?.[index];if(!item?.blob){showToast('Saved export is unavailable.');return;}const url=URL.createObjectURL(item.blob),a=document.createElement('a');a.href=url;a.download=item.name||'ManoClipTool_Export.webm';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30*60*1000);showToast('Download requested. Check Chrome Downloads; the file may take time to finish saving.');}
     setInterval(()=>{saveAllProjectsToLibrary();},3000);window.addEventListener('pagehide',()=>{saveAllProjectsToLibrary();});
 
@@ -1280,33 +1342,41 @@
       selectViralClip(clipIndex,false);
     }
 
-    function deleteProject(event, projectId) {
-      if (event) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
+    async function deleteProject(event, projectId) {
+      if (event) { event.preventDefault(); event.stopPropagation(); }
       const project = state.projects.find(p => p.id === projectId);
-      if (!project) return;
+      if (!project || manoDeletingProjects.has(projectId)) return;
       if (!window.confirm(`Delete project ${project.code} and its saved video data? This cannot be undone.`)) return;
 
-      if (project.videoUrl && project.videoUrl.startsWith('blob:')) {
-        URL.revokeObjectURL(project.videoUrl);
+      manoDeletingProjects.add(projectId);
+      const deleteButton = event?.currentTarget;
+      if (deleteButton) deleteButton.disabled = true;
+      try {
+        // Wait for IndexedDB to confirm deletion before removing the visible project.
+        // This prevents the periodic autosave from recreating the deleted record.
+        await deleteProjectFromLibrary(projectId);
+      } catch (error) {
+        console.error('Project delete failed:', error);
+        manoDeletingProjects.delete(projectId);
+        if (deleteButton) deleteButton.disabled = false;
+        showToast('Project was not deleted from local storage. Please retry; your saved data is still protected.');
+        return;
       }
+
+      if (project.videoUrl && project.videoUrl.startsWith('blob:')) URL.revokeObjectURL(project.videoUrl);
       state.projects = state.projects.filter(p => p.id !== projectId);
-      deleteProjectFromLibrary(projectId);
+      manoDeletingProjects.delete(projectId);
 
       if (state.activeProjectId === projectId) {
         state.isPlaying = false;
         const player = document.getElementById('realVideoElement');
-        player.pause();
-        player.removeAttribute('src');
-        player.load();
+        if (player) { player.pause(); player.removeAttribute('src'); player.load(); }
         state.activeProjectId = state.projects[0]?.id || null;
-        document.getElementById('studioView').classList.add('hidden');
-        document.getElementById('dashboardView').classList.remove('hidden');
+        document.getElementById('studioView')?.classList.add('hidden');
+        document.getElementById('dashboardView')?.classList.remove('hidden');
       }
       renderProjectsGrid();
-      showToast('Project and its video data deleted.');
+      showToast('Project and its saved video data deleted.');
     }
 
     // =========================================================================
