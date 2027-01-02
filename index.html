@@ -417,6 +417,8 @@
     #studioView #sharedPreviewTimeline > div:first-child { min-height:12px; }
     #studioView #shortTimelineSlider { width:100%; cursor:pointer; }
     #studioView #timelinePanel { display:none !important; }
+
+#studioView #shortPreviewTimeline{display:block!important;width:100%!important;box-sizing:border-box!important;margin:4px 0 0!important;min-height:38px!important;padding:5px 8px!important}#studioView #shortPreviewTimeline #shortTimelinePlayBtn{width:26px!important;height:26px!important}#studioView #sharedPreviewTimeline{display:none!important}#studioView #timelinePanel{display:none!important}
 </style>
 </head>
 <body class="h-screen min-h-0 overflow-hidden flex flex-col antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
@@ -833,32 +835,27 @@
 <button type="button" onclick="togglePreviewFullscreen('short')" class="preview-zoom-btn" title="Full screen">⛶</button></div>
             <span id="shortsBadgeCount" class="px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 text-[10px] font-bold">0 Clips</span>
             <span id="selectedShortTiming" class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[9px] font-bold">Select a Short</span>
+<div class="flex items-center gap-1 ml-auto min-w-0"><select id="shortClipSelect" aria-label="Select short" onchange="selectViralClip(Number(this.value))" class="w-24 h-7 min-w-0 rounded-md border border-cyan-400/30 bg-[#101a2a] px-1 text-[9px] font-bold text-white"><option value="0">Short 1</option></select><button id="shortDownloadButton" type="button" onclick="downloadNextShort()" title="Download selected short" aria-label="Download selected short" class="w-7 h-7 shrink-0 rounded-md emerald-cyan-btn text-slate-950 text-sm font-black cursor-pointer shadow">↓</button></div>
           </div>
           <div id="selectedClipPreviewFrame" class="relative mx-auto rounded-xl overflow-hidden bg-black border-2 border-emerald-400/50 shadow-lg" style="display:block;flex:none;width:130px;min-width:130px;max-width:130px;height:231px;min-height:231px;max-height:231px;aspect-ratio:9/16;">
             <video id="selectedClipVideoElement" class="bg-black" style="position:absolute;inset:0;display:block;width:100%;height:100%;min-width:100%;min-height:100%;max-width:none;max-height:none;object-fit:cover;object-position:center;transform:none;" playsinline muted></video>
             <div id="shortTextPreviewOverlay" class="hidden absolute left-[5%] w-[90%] z-10 rounded-md bg-black/65 px-2 py-1 text-center text-white text-[10px] font-bold pointer-events-none" style="top:82%;"></div>
-            <div id="selectedClipVideoPlaceholder" class="absolute inset-0 flex items-center justify-center bg-[#080d1a] text-center p-4 text-[11px] text-slate-400 pointer-events-none">
-              Run Start Clipping, then select a Short below. Only that cut will play here.
-            </div>
-          </div>
-          <div class="w-full shrink-0 rounded-lg border border-emerald-400/25 bg-[#080d1a] p-2">
-            <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-              <select id="shortClipSelect" aria-label="Select clip to download" onchange="selectViralClip(Number(this.value))" class="min-w-0 h-10 rounded-lg border border-cyan-400/30 bg-[#101a2a] px-3 text-xs font-bold text-white outline-none focus:border-cyan-300">
-                <option value="0">Select Short 1</option>
-              </select>
-              <button id="shortDownloadButton" type="button" onclick="downloadNextShort()" class="min-w-[150px] min-h-10 px-4 py-2 rounded-lg emerald-cyan-btn text-slate-950 text-xs font-extrabold whitespace-nowrap cursor-pointer shadow-md">⬇ Download Selected Short</button>
-            </div>
-          </div>
-          </div>
-        </div>
-        <div id="sharedPreviewTimeline" class="w-full rounded-lg bg-[#080d1a] border border-emerald-400/25 px-3 py-2 space-y-1.5 shrink-0">
-            <div class="flex items-center justify-between text-[9px] font-mono text-slate-400"><span id="shortTimelineTitle">SHARED VIDEO TIMELINE</span><span id="shortTimelineReadout">0:00 / 0:00</span></div>
+<div id="shortPreviewTimeline" class="w-full rounded-lg bg-[#080d1a] border border-emerald-400/25 px-3 py-2 space-y-1.5 shrink-0">
+            <div class="flex items-center justify-between text-[9px] font-mono text-slate-400"><span id="shortTimelineTitle">SHORT TIMELINE</span><span id="shortTimelineReadout">0:00 / 0:00</span></div>
             <div class="flex items-center gap-2">
               <button id="shortTimelinePlayBtn" type="button" onclick="toggleSelectedShortPlayback()" class="w-8 h-8 shrink-0 rounded-lg border border-emerald-400/30 bg-emerald-500/10 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/20">▶</button>
               <input id="shortTimelineSlider" type="range" min="0" max="100" value="0" oninput="seekShortTimeline(this.value)" class="min-w-0 flex-1 accent-emerald-400 h-1.5 cursor-pointer" aria-label="Seek selected video timeline" />
               <span id="shortTimelineEnd" class="text-[9px] font-mono text-slate-500 shrink-0">0:00</span>
             </div>
           </div>
+            <div id="selectedClipVideoPlaceholder" class="absolute inset-0 flex items-center justify-center bg-[#080d1a] text-center p-4 text-[11px] text-slate-400 pointer-events-none">
+              Run Start Clipping, then select a Short below. Only that cut will play here.
+            </div>
+          </div>
+          
+          </div>
+        </div>
+        
         <!-- Bottom Timeline Panel (shared below both preview cards) -->
         <div id="timelinePanel" class="sapphire-card rounded-lg px-2 py-1 space-y-0.5 shrink-0">
           <div class="flex items-center justify-between leading-none">
@@ -3684,7 +3681,7 @@
       const modePreviewHeading = document.getElementById('selectedPreviewTitle');
       const modeTimelineHeading = document.getElementById('shortTimelineTitle');
       if (modePreviewHeading) modePreviewHeading.textContent = isFullVideo ? 'Full Video Preview' : 'Selected Short Preview';
-      if (modeTimelineHeading) modeTimelineHeading.textContent = 'SHARED VIDEO TIMELINE';
+      if (modeTimelineHeading) modeTimelineHeading.textContent = 'SHORT TIMELINE';
       const clipKey = proj.id + ':' + (isFullVideo ? 'gallery-short-' + previewIdx : previewIdx) + ':' + bounds.start + ':' + bounds.end;
 
       if (placeholder) placeholder.classList.add('hidden');
@@ -3728,7 +3725,7 @@
       const previewTitle = document.getElementById('selectedPreviewTitle');
       const timelineTitle = document.getElementById('shortTimelineTitle');
       if (previewTitle) previewTitle.textContent = 'Selected Short Preview';
-      if (timelineTitle) timelineTitle.textContent = 'SHARED VIDEO TIMELINE';
+      if (timelineTitle) timelineTitle.textContent = 'SHORT TIMELINE';
       const shortEnd = document.getElementById('shortTimelineEnd');
       const shortReadout = document.getElementById('shortTimelineReadout');
       const shortSlider = document.getElementById('shortTimelineSlider');
