@@ -3792,7 +3792,7 @@
       if (exportQueueRunning) return;
       const proj = getActiveProject();
       if (!proj || !proj.clips?.length) return;
-      let idx = state.selectedClipIdx || 0;
+      let idx = proj.videoMode === 'full' ? (state.selectedShortPreviewIdx || 0) : (state.selectedClipIdx || 0);
       if (shortDownloadState[idx]?.status === 'done') {
         const next = proj.clips.findIndex((_, i) => shortDownloadState[i]?.status !== 'done');
         if (next < 0) { refreshShortDownloader(); showToast('All Shorts have already been downloaded.'); return; }
