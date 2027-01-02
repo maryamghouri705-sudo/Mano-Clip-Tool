@@ -2976,9 +2976,14 @@
       const loaderTimer=document.getElementById('loaderTimer');
       const loaderPercent=document.getElementById('loaderPercent');
       const fullLoadStarted=Date.now();
+      // Activate Full mode before updating its progress so the circular workflow
+      // indicator is not hidden as an inactive Short branch.
+      proj.videoMode='full';
       const fullWorkflow=ensureWorkflowState(proj);
       fullWorkflow.fullVideo=false;
       fullWorkflow.progress.fullVideo=0;
+      fullWorkflow.stage=2;
+      updateWorkflowProgress();
       setWorkflowStageProgress(proj,'fullVideo',0);
       let fullLoadTimer=null;
       const setFullLoadProgress=(pct,heading,detail)=>{
@@ -3759,16 +3764,7 @@
             const shortReadout = document.getElementById('shortTimelineReadout');
             if (shortSlider) shortSlider.value = shortPct;
             if (shortReadout) shortReadout.textContent = `${formatTime(shortCurrent)} / ${formatTime(bounds.duration)}`;
-            if (proj.videoMode === 'full') {
-              const workflow = ensureWorkflowState(proj);
-              if (!workflow.rendering && !workflow.fullVideoExported && !shortVideo.paused) {
-                const playbackProgress = Math.min(99, Math.floor(shortPct));
-                if (workflow.progress.fullVideo !== playbackProgress) {
-                  workflow.progress.fullVideo = playbackProgress;
-                  updateWorkflowProgress();
-                }
-              }
-            }
+            // Playback moves only the media scrubber; it must not drive the Full Video workflow stage indicator.
           }
           const timelinePlayhead = document.getElementById('timelinePlayhead');
           if (timelinePlayhead) timelinePlayhead.style.left = Math.max(0, Math.min(100, timelinePct)) + '%';
