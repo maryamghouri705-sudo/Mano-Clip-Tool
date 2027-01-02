@@ -358,6 +358,7 @@
           <span data-step-icon class="w-4 h-4 rounded-full border border-slate-600 flex items-center justify-center text-[10px] font-black"></span>
           <span>Editor</span>
         </div>
+        <button type="button" id="audioMasterQuickBtn" onclick="openAudioMasterPanel()" title="Open Audio Mastering" class="ml-1 w-8 h-8 shrink-0 rounded-full border border-violet-400/60 bg-gradient-to-br from-violet-500/25 to-cyan-500/20 text-violet-200 shadow-lg shadow-violet-900/20 flex items-center justify-center text-sm hover:scale-105 transition">♫</button>
         <span id="stepConnector4" class="w-6 h-[1px] bg-slate-700"></span>
         <div id="stepBrollPill" class="flex items-center gap-1.5 text-slate-500">
           <span data-step-icon class="w-4 h-4 rounded-full border border-slate-600 flex items-center justify-center text-[10px] font-black"></span>
@@ -674,6 +675,26 @@
 
       <!-- RIGHT COLUMN: Clip & Framing + Extracted Viral Shorts List -->
       <section class="lg:col-span-2 sapphire-card rounded-lg p-1.5 flex flex-col gap-1 h-auto lg:h-full max-h-none lg:max-h-full min-h-0 overflow-visible lg:overflow-hidden">
+        <section id="audioMasterPanel" class="shrink-0 rounded-xl border border-violet-400/30 bg-gradient-to-br from-[#111329] via-[#0b1224] to-[#071b26] overflow-hidden shadow-lg shadow-violet-950/20">
+          <div class="flex items-center justify-between gap-2 px-3 py-3 border-b border-violet-400/20">
+            <div class="flex items-center gap-2"><span class="w-9 h-9 rounded-full border border-violet-300/50 bg-violet-500/15 flex items-center justify-center text-xl text-violet-200">♫</span><div><h3 class="text-xs font-black tracking-wide text-violet-100">AUDIO MASTER</h3><p class="text-[9px] text-slate-400">Clean voice · balanced sound · export-ready</p></div></div>
+            <span id="audioMasterModeBadge" class="rounded-full border border-cyan-400/30 bg-cyan-400/10 px-2 py-1 text-[9px] font-bold text-cyan-200">SHORT AUDIO</span>
+          </div>
+          <div class="p-3 space-y-3">
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="setAudioMasterPreset('voice')" class="rounded-lg border border-violet-300/30 bg-violet-500/10 px-2 py-2 text-[10px] font-bold text-violet-100 hover:bg-violet-500/20">🎙️ Clear Voice</button>
+              <button type="button" onclick="setAudioMasterPreset('balanced')" class="rounded-lg border border-cyan-300/30 bg-cyan-500/10 px-2 py-2 text-[10px] font-bold text-cyan-100 hover:bg-cyan-500/20">⚖️ Balanced</button>
+            </div>
+            <div class="space-y-1"><div class="flex justify-between text-[10px]"><label for="audioNoiseReduction" class="font-bold text-slate-200">Noise reduction</label><output id="audioNoiseReductionValue" class="text-violet-200">35%</output></div><input id="audioNoiseReduction" type="range" min="0" max="80" value="35" oninput="updateAudioMasterControl('noise',this.value)" class="w-full accent-violet-400"><p class="text-[9px] text-slate-500">Steady background hiss/rumble reduction; not a perfect voice separator.</p></div>
+            <div class="space-y-1"><div class="flex justify-between text-[10px]"><label for="audioVoiceClarity" class="font-bold text-slate-200">Voice clarity</label><output id="audioVoiceClarityValue" class="text-cyan-200">55%</output></div><input id="audioVoiceClarity" type="range" min="0" max="100" value="55" oninput="updateAudioMasterControl('clarity',this.value)" class="w-full accent-cyan-400"></div>
+            <div class="space-y-1"><div class="flex justify-between text-[10px]"><label for="audioMasterVolume" class="font-bold text-slate-200">Master volume</label><output id="audioMasterVolumeValue" class="text-emerald-200">100%</output></div><input id="audioMasterVolume" type="range" min="50" max="150" value="100" oninput="updateAudioMasterControl('volume',this.value)" class="w-full accent-emerald-400"></div>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="space-y-1"><div class="flex justify-between text-[10px]"><label for="audioBass" class="font-bold text-slate-300">Bass</label><output id="audioBassValue" class="text-slate-300">0 dB</output></div><input id="audioBass" type="range" min="-6" max="6" value="0" oninput="updateAudioMasterControl('bass',this.value)" class="w-full accent-cyan-400"></div>
+              <div class="space-y-1"><div class="flex justify-between text-[10px]"><label for="audioPresence" class="font-bold text-slate-300">Presence</label><output id="audioPresenceValue" class="text-slate-300">2 dB</output></div><input id="audioPresence" type="range" min="-2" max="6" value="2" oninput="updateAudioMasterControl('presence',this.value)" class="w-full accent-violet-400"></div>
+            </div>
+            <div class="flex items-center justify-between gap-2"><span id="audioMasterSaveStatus" class="text-[9px] text-emerald-300">Settings saved separately for this mode</span><button type="button" onclick="resetAudioMasterSettings()" class="rounded-lg border border-white/15 px-3 py-1.5 text-[10px] font-bold text-slate-300 hover:bg-white/5">Reset audio</button></div>
+          </div>
+        </section>
         <details id="editingToolsFolder" class="shrink-0 rounded-xl border border-cyan-400/30 bg-[#080d1a] overflow-hidden">
           <summary class="list-none flex items-center justify-between gap-3 cursor-pointer select-none px-3 py-3 text-sm font-extrabold text-cyan-200 hover:bg-cyan-400/10">
             <span>🧰 EDITING TOOLS</span><span class="text-[10px] font-bold text-cyan-300">Click to open ▾</span>
@@ -2292,6 +2313,53 @@
       resetEffectTuning();
       selectVideoEffect('none');
       showToast('Shared color and effect settings reset to original.');
+    }
+
+    const AUDIO_MASTER_DEFAULTS={noise:35,clarity:55,volume:100,bass:0,presence:2};
+    function getAudioMasterSettings(project=getActiveProject(),mode=project?.videoMode||'short'){
+      const saved=project?.audioMastering?.[mode]||{};
+      return {...AUDIO_MASTER_DEFAULTS,...saved};
+    }
+    function syncAudioMasterPanel(){
+      const p=getActiveProject(),mode=p?.videoMode==='full'?'full':'short',v=getAudioMasterSettings(p,mode);
+      const map={noise:'audioNoiseReduction',clarity:'audioVoiceClarity',volume:'audioMasterVolume',bass:'audioBass',presence:'audioPresence'};
+      Object.entries(map).forEach(([key,id])=>{const el=document.getElementById(id),out=document.getElementById(id+'Value');if(el)el.value=v[key];if(out)out.textContent=key==='bass'||key==='presence'?v[key]+' dB':v[key]+'%';});
+      const badge=document.getElementById('audioMasterModeBadge');if(badge)badge.textContent=mode==='full'?'FULL VIDEO AUDIO':'SHORT AUDIO';
+    }
+    function updateAudioMasterControl(key,value){
+      const p=getActiveProject();if(!p)return;
+      const mode=p.videoMode==='full'?'full':'short',settings=getAudioMasterSettings(p,mode);
+      settings[key]=Number(value);p.audioMastering={...(p.audioMastering||{}),[mode]:settings};
+      const id={noise:'audioNoiseReduction',clarity:'audioVoiceClarity',volume:'audioMasterVolume',bass:'audioBass',presence:'audioPresence'}[key];
+      const out=document.getElementById(id+'Value');if(out)out.textContent=key==='bass'||key==='presence'?value+' dB':value+'%';
+      saveEditingAutosave(p);
+      const status=document.getElementById('audioMasterSaveStatus');if(status)status.textContent=(mode==='full'?'Full video':'Short')+' audio settings saved';
+    }
+    function setAudioMasterPreset(preset){
+      const values=preset==='voice'?{noise:48,clarity:72,volume:105,bass:-1,presence:4}:{...AUDIO_MASTER_DEFAULTS};
+      Object.entries(values).forEach(([key,value])=>updateAudioMasterControl(key,value));syncAudioMasterPanel();
+    }
+    function resetAudioMasterSettings(){
+      const p=getActiveProject();if(!p)return;const mode=p.videoMode==='full'?'full':'short';
+      p.audioMastering={...(p.audioMastering||{}),[mode]:{...AUDIO_MASTER_DEFAULTS}};
+      syncAudioMasterPanel();saveEditingAutosave(p);showToast('Audio settings reset for '+(mode==='full'?'Full Video':'Short')+'.');
+    }
+    function openAudioMasterPanel(){
+      const panel=document.getElementById('audioMasterPanel');if(!panel)return;
+      panel.scrollIntoView({behavior:'smooth',block:'center'});panel.classList.add('ring-2','ring-violet-400/60');
+      setTimeout(()=>panel.classList.remove('ring-2','ring-violet-400/60'),1300);syncAudioMasterPanel();
+    }
+    function createMasteredAudioTrack(video,settings,context){
+      const source=context.createMediaElementSource(video);
+      const high=context.createBiquadFilter();high.type='highpass';high.frequency.value=75+(settings.noise/80)*145;high.Q.value=0.707;
+      const low=context.createBiquadFilter();low.type='lowpass';low.frequency.value=19000-(settings.noise/80)*5000;
+      const bass=context.createBiquadFilter();bass.type='lowshelf';bass.frequency.value=160;bass.gain.value=settings.bass;
+      const presence=context.createBiquadFilter();presence.type='peaking';presence.frequency.value=3200;presence.Q.value=0.85;presence.gain.value=settings.presence+(settings.clarity/100)*1.5;
+      const comp=context.createDynamicsCompressor();comp.threshold.value=-18-(settings.clarity/100)*8;comp.knee.value=18;comp.ratio.value=2+(settings.clarity/100)*3;comp.attack.value=0.008;comp.release.value=0.22;
+      const gain=context.createGain();gain.gain.value=Math.min(1.5,settings.volume/100);
+      const destination=context.createMediaStreamDestination();
+      source.connect(high);high.connect(low);low.connect(bass);bass.connect(presence);presence.connect(comp);comp.connect(gain);gain.connect(destination);
+      return destination.stream.getAudioTracks();
     }
 
     async function applyEditingStage(proj) {
@@ -4167,31 +4235,16 @@
             // Capture audio directly from the same source media element that drives
             // the export video. This keeps both tracks on the source video's clock
             // and avoids lip-sync drift caused by a separate Web Audio clock.
-            const captureSource = sourceVideo.captureStream || sourceVideo.mozCaptureStream;
-            let sourceAudioTracks = [];
-            if (typeof captureSource === 'function') {
-              try {
-                sourceStream = captureSource.call(sourceVideo);
-                sourceAudioTracks = sourceStream.getAudioTracks();
-              } catch (captureError) {
-                console.warn('Native source audio capture unavailable; using Web Audio fallback:', captureError);
-              }
-            }
-            if (sourceAudioTracks.length) {
-              sourceAudioTracks.forEach(track => tracks.push(track));
-            } else {
-              // Compatibility fallback for browsers that cannot capture media-element audio.
-              const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-              if (!AudioContextClass) throw new Error('Audio capture is not supported by this browser');
-              exportAudioContext = new AudioContextClass();
-              exportMediaSource = exportAudioContext.createMediaElementSource(sourceVideo);
-              exportAudioDestination = exportAudioContext.createMediaStreamDestination();
-              exportMediaSource.connect(exportAudioDestination);
-              await exportAudioContext.resume();
-              const fallbackAudioTracks = exportAudioDestination.stream.getAudioTracks();
-              if (!fallbackAudioTracks.length) throw new Error('No audio track found in the uploaded video');
-              fallbackAudioTracks.forEach(track => tracks.push(track));
-            }
+            // Route the export through the independent Full/Short mastering chain.
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) throw new Error('Audio mastering is not supported in this browser');
+            exportAudioContext = new AudioContextClass();
+            const audioMode = proj.videoMode === 'full' ? 'full' : 'short';
+            const audioSettings = getAudioMasterSettings(proj,audioMode);
+            const masteredTracks = createMasteredAudioTrack(sourceVideo,audioSettings,exportAudioContext);
+            await exportAudioContext.resume();
+            if (!masteredTracks.length) throw new Error('No audio track found in the uploaded video');
+            masteredTracks.forEach(track => tracks.push(track));
           }
 
           const outputStream = new MediaStream(tracks);
