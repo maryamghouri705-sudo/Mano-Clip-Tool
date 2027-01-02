@@ -3764,7 +3764,12 @@
       if (modeTimelineHeading) modeTimelineHeading.textContent = 'SHORT TIMELINE';
       const clipKey = proj.id + ':' + (isFullVideo ? 'gallery-short-' + previewIdx : previewIdx) + ':' + bounds.start + ':' + bounds.end;
 
-      if (placeholder) placeholder.classList.add('hidden');
+      if (placeholder) {
+        placeholder.textContent = isFullVideo ? 'Loading Full Video preview…' : 'Loading selected Short preview…';
+        placeholder.classList.remove('hidden');
+      }
+      preview.style.display = 'block';
+      preview.style.visibility = 'visible';
       preview.pause();
       // Keep the selected Short preview in sync with the app's master audio settings.
       // Muting this element unconditionally silences every generated Short preview.
@@ -3935,10 +3940,30 @@
               });
             }
             if (requestId !== clipPreviewRequestId) return;
-            if (autoPlay) await clipPreview.play();
+            if (autoPlay) {
+              await clipPreview.play();
+            } else {
+              // Force Chrome to decode and paint the first frame at the selected cut.
+              // Keep it muted during this one-frame render so no audio leaks out.
+              const previousMuted = clipPreview.muted;
+              clipPreview.muted = true;
+              try {
+                await clipPreview.play();
+                clipPreview.pause();
+              } finally {
+                clipPreview.muted = previousMuted;
+              }
+            }
+            const readyPlaceholder = document.getElementById('selectedClipVideoPlaceholder');
+            if (readyPlaceholder) readyPlaceholder.classList.add('hidden');
           } catch (err) {
             if (requestId === clipPreviewRequestId) {
               console.warn('Selected Short preview could not start:', err);
+              const failedPlaceholder = document.getElementById('selectedClipVideoPlaceholder');
+              if (failedPlaceholder) {
+                failedPlaceholder.textContent = 'Preview could not load. Select the Short again to retry.';
+                failedPlaceholder.classList.remove('hidden');
+              }
               showToast(err.message || 'Could not play the selected Short preview.');
             }
           }
