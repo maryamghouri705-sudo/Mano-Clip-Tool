@@ -382,7 +382,7 @@
           <span data-step-icon class="w-4 h-4 rounded-full border border-slate-600 flex items-center justify-center text-[10px] font-black"></span>
           <span>Editor</span>
         </div>
-        <button type="button" id="audioMasterQuickBtn" onclick="openAudioMasterPanel()" title="Open Audio Mastering" class="ml-1 w-9 h-9 shrink-0 rounded-full border-2 border-violet-300/70 bg-gradient-to-br from-violet-500/30 to-cyan-500/25 text-violet-100 shadow-lg shadow-violet-900/30 flex items-center justify-center text-base font-black hover:scale-105 transition" aria-label="Audio Master">♫</button>
+        <button type="button" id="audioMasterQuickBtn" onclick="openAudioMasterPanel()" title="Audio Master — click to open and mark active" class="ml-1 w-9 h-9 shrink-0 rounded-full border-2 border-slate-500/70 bg-slate-800/80 text-slate-300 shadow flex items-center justify-center text-base font-black hover:scale-105 transition-all duration-200" aria-label="Audio Master" aria-pressed="false">♫</button>
         <span id="stepConnector4" class="w-6 h-[1px] bg-slate-700"></span>
         <div id="stepBrollPill" class="flex items-center gap-1.5 text-slate-500">
           <span data-step-icon class="w-4 h-4 rounded-full border border-slate-600 flex items-center justify-center text-[10px] font-black"></span>
@@ -2369,8 +2369,18 @@
       p.audioMastering={...(p.audioMastering||{}),[mode]:{...AUDIO_MASTER_DEFAULTS}};
       syncAudioMasterPanel();saveEditingAutosave(p);showToast('Audio settings reset for '+(mode==='full'?'Full Video':'Short')+'.');
     }
+    function setAudioMasterActive(active=true){
+      const button=document.getElementById('audioMasterQuickBtn');if(!button)return;
+      button.setAttribute('aria-pressed',active?'true':'false');
+      button.className='ml-1 w-9 h-9 shrink-0 rounded-full border-2 flex items-center justify-center text-base font-black transition-all duration-200 '+
+        (active
+          ? 'border-violet-200 bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 text-white shadow-lg shadow-violet-500/50 ring-2 ring-violet-300/40 scale-105'
+          : 'border-slate-500/70 bg-slate-800/80 text-slate-300 shadow hover:scale-105');
+      button.title=active?'Audio Master active — audio controls selected':'Open Audio Mastering';
+    }
     function openAudioMasterPanel(){
       const panel=document.getElementById('audioMasterPanel');if(!panel)return;
+      setAudioMasterActive(true);
       panel.scrollIntoView({behavior:'smooth',block:'center'});panel.classList.add('ring-2','ring-violet-400/60');
       setTimeout(()=>panel.classList.remove('ring-2','ring-violet-400/60'),1300);syncAudioMasterPanel();
     }
