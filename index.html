@@ -212,6 +212,17 @@
 
     /* Compact EDIUS-inspired lower multitrack workspace */
     .mano-edit-workspace{background:#0b1220;border-color:rgba(56,189,248,.2);min-width:0}
+    .mano-timeline-scroll{max-height:255px;overflow:auto;overscroll-behavior:contain}
+    .mano-timeline-ruler,.mano-track-row{display:grid;grid-template-columns:132px minmax(760px,1fr);min-width:892px}
+    .mano-timeline-ruler{height:27px;position:sticky;top:0;z-index:4;background:#101a2b;border-bottom:1px solid #334155}
+    .mano-track-row{height:40px;border-bottom:1px solid rgba(100,116,139,.22)}
+    .mano-track-lane{position:relative;min-width:760px;height:100%;background-color:#0a1120;background-image:repeating-linear-gradient(90deg,transparent 0,transparent calc(10% - 1px),rgba(148,163,184,.09) calc(10% - 1px),rgba(148,163,184,.09) 10%)}
+    .mano-track-lane.audio-lane{background-color:#0b1720}
+    .mano-timeline-clip{position:absolute;top:5px;height:29px;min-width:48px;overflow:hidden;border:1px solid rgba(255,255,255,.24);border-radius:5px;padding:3px 7px;color:#f8fafc;text-align:left;font-size:9px;font-weight:800;white-space:nowrap;text-overflow:ellipsis;cursor:grab;touch-action:pan-y}
+    .mano-timeline-clip:active{cursor:grabbing}.mano-timeline-clip.selected{outline:2px solid #f8fafc;outline-offset:1px;z-index:3}
+    .mano-timeline-clip.video{background:linear-gradient(110deg,#075985,#0e7490)}.mano-timeline-clip.image{background:linear-gradient(110deg,#166534,#15803d)}.mano-timeline-clip.audio{background:linear-gradient(110deg,#854d0e,#a16207)}.mano-timeline-clip.text{background:linear-gradient(110deg,#6b21a8,#9333ea)}.mano-timeline-clip.effect{background:linear-gradient(110deg,#9f1239,#be123c)}
+    .mano-track-row.drop-target .mano-track-lane{box-shadow:inset 0 0 0 2px #22d3ee}
+    @media(max-width:767px){.mano-timeline-scroll{max-height:220px}.mano-timeline-ruler,.mano-track-row{grid-template-columns:105px minmax(620px,1fr);min-width:725px}.mano-track-lane{min-width:620px}}
     .mano-workspace-tool{border:1px solid rgba(148,163,184,.2);border-radius:5px;padding:4px 8px;background:#172235;color:#dbeafe;font-size:10px;font-weight:700;white-space:nowrap}
     .mano-workspace-tool:hover{background:#1e3a5f;border-color:rgba(56,189,248,.55)}
     .mano-timeline-ruler,.mano-track-row{display:grid;grid-template-columns:132px minmax(620px,1fr);min-width:0}
@@ -1012,36 +1023,38 @@
           </div>
         </div>
 
-        <!-- Mano multitrack editing workspace: below the existing preview and original timeline -->
+        <!-- Interactive EDIUS / CapCut-style multitrack editor -->
         <section id="manoMultitrackWorkspace" class="mano-edit-workspace sapphire-card rounded-lg overflow-hidden shrink-0">
-          <div class="flex items-center justify-between gap-2 px-2 py-1.5 border-b border-slate-700/80 bg-[#0a1020]">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="text-[11px] font-black tracking-wide text-cyan-200">MANO EDIT WORKSPACE</span>
-              <span class="hidden sm:inline text-[9px] text-slate-500">Multitrack timeline</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <button type="button" class="mano-workspace-tool" title="Add video or image">＋ Media</button>
-              <button type="button" class="mano-workspace-tool" title="Add a title track">T Text</button>
-              <button type="button" class="mano-workspace-tool" title="Add audio track">♫ Audio</button>
+          <div class="flex flex-wrap items-center justify-between gap-2 px-2 py-2 border-b border-slate-700/80 bg-[#0a1020]">
+            <div class="min-w-0"><div class="text-[11px] font-black tracking-wide text-cyan-200">MANO MULTITRACK EDITOR</div><div class="text-[9px] text-slate-500">Drag clips between tracks · select · split · remove</div></div>
+            <div class="flex flex-wrap items-center gap-1">
+              <button type="button" class="mano-workspace-tool" onclick="document.getElementById('manoTimelineMediaInput').click()">＋ Import media</button>
+              <button type="button" class="mano-workspace-tool" onclick="manoAddSelectedShort()">＋ Add selected Short</button>
+              <button type="button" class="mano-workspace-tool" onclick="manoAddTitle()">T Text</button>
+              <button type="button" class="mano-workspace-tool" onclick="manoSplitSelected()">✂ Split</button>
+              <button type="button" class="mano-workspace-tool" onclick="manoDeleteSelected()">⌫ Delete</button>
               <button type="button" id="manoToggleToolsBtn" onclick="toggleManoToolsSidebar()" aria-expanded="true" aria-controls="manoToolsSidebar" class="mano-workspace-tool mano-tools-toggle">◀ Tools</button>
             </div>
+            <input id="manoTimelineMediaInput" type="file" accept="video/*,audio/*,image/*" multiple class="hidden" onchange="manoImportTimelineMedia(this.files);this.value=''">
           </div>
-          <div class="mano-timeline-ruler">
-            <div class="mano-track-label ruler-label">TRACKS</div>
-            <div class="mano-ruler-scale"><span>00:00:00:00</span><span>00:00:05:00</span><span>00:00:10:00</span><span>00:00:15:00</span><span>00:00:20:00</span><span>00:00:25:00</span><span>00:00:30:00</span></div>
+          <div class="flex flex-wrap items-center gap-2 px-2 py-1.5 border-b border-slate-700/60 bg-[#0c1728] text-[9px]">
+            <span class="text-slate-400">PLAYHEAD</span><input id="manoTimelinePlayhead" type="range" min="0" max="100" value="0" class="w-28 accent-emerald-400" oninput="manoSeekTimeline(this.value)">
+            <span id="manoTimelineTime" class="font-mono text-emerald-300">00:00.0</span>
+            <span id="manoTimelineSelection" class="ml-auto text-cyan-200">No clip selected</span>
           </div>
-          <div class="mano-timeline-scroll">
-            <div class="mano-track-row"><div class="mano-track-label"><b>V3</b><span>Titles</span><span class="track-actions">🔒 ◖</span></div><div class="mano-track-lane"><div class="mano-empty-track">Title / caption clips</div></div></div>
-            <div class="mano-track-row"><div class="mano-track-label"><b>V2</b><span>B-roll / images</span><span class="track-actions">🔒 ◖</span></div><div class="mano-track-lane"><div class="mano-empty-track">Additional video and B-roll</div></div></div>
-            <div class="mano-track-row"><div class="mano-track-label"><b>V1</b><span>Main video</span><span class="track-actions">🔒 ◖</span></div><div class="mano-track-lane"><div class="mano-empty-track">Main video clips</div></div></div>
-            <div class="mano-track-row"><div class="mano-track-label audio"><b>A1</b><span>Original audio</span><span class="track-actions">🔒 ◖</span></div><div class="mano-track-lane audio-lane"><div class="mano-empty-track">Original sound</div></div></div>
-            <div class="mano-track-row"><div class="mano-track-label audio"><b>A2</b><span>Voice recording</span><span class="track-actions">🔒 ◖</span></div><div class="mano-track-lane audio-lane"><div class="mano-empty-track">Microphone / voice-over</div></div></div>
-            <div class="mano-track-row"><div class="mano-track-label audio"><b>A3</b><span>Music / SFX</span><span class="track-actions">🔒 ◖</span></div><div class="mano-track-lane audio-lane"><div class="mano-empty-track">Music and sound effects</div></div></div>
+          <div class="mano-timeline-scroll" id="manoTimelineScroll">
+            <div class="mano-timeline-ruler"><div class="mano-track-label ruler-label">TRACK / TIME</div><div class="mano-ruler-scale" id="manoTimelineRuler"><span>00:00</span><span>00:10</span><span>00:20</span><span>00:30</span><span>00:40</span><span>00:50</span><span>01:00</span></div></div>
+            <div id="manoTimelineTracks">
+              <div class="mano-track-row" data-track="V3"><div class="mano-track-label"><b>V3</b><span>Titles</span></div><div class="mano-track-lane"></div></div>
+              <div class="mano-track-row" data-track="V2"><div class="mano-track-label"><b>V2</b><span>B-roll / overlays</span></div><div class="mano-track-lane"></div></div>
+              <div class="mano-track-row" data-track="V1"><div class="mano-track-label"><b>V1</b><span>Main video</span></div><div class="mano-track-lane"></div></div>
+              <div class="mano-track-row" data-track="FX"><div class="mano-track-label"><b>FX</b><span>Effects</span></div><div class="mano-track-lane"></div></div>
+              <div class="mano-track-row" data-track="A1"><div class="mano-track-label audio"><b>A1</b><span>Original audio</span></div><div class="mano-track-lane audio-lane"></div></div>
+              <div class="mano-track-row" data-track="A2"><div class="mano-track-label audio"><b>A2</b><span>Voice-over</span></div><div class="mano-track-lane audio-lane"></div></div>
+              <div class="mano-track-row" data-track="A3"><div class="mano-track-label audio"><b>A3</b><span>Music / SFX</span></div><div class="mano-track-lane audio-lane"></div></div>
+            </div>
           </div>
-          <div class="flex items-center justify-between gap-2 px-2 py-1 border-t border-slate-700/70 bg-[#0a1020] text-[9px] text-slate-500">
-            <span>Video · B-roll · Titles · Original audio · Voice · Music</span>
-            <span>Timeline workspace preview</span>
-          </div>
+          <div class="flex items-center justify-between gap-2 px-2 py-1 border-t border-slate-700/70 bg-[#0a1020] text-[9px] text-slate-500"><span id="manoTimelineStatus">Import media or add a generated Short to begin.</span><span>Local editing workspace</span></div>
         </section>
 
       </section>
@@ -1202,7 +1215,25 @@
           </div>
         </div>
                   </div>
-        </details>
+        <div class="rounded-xl border border-emerald-400/25 bg-[#08131a] p-2.5 space-y-2">
+            <div class="flex items-center justify-between"><h3 class="text-[11px] font-black text-emerald-200">FREE VIDEO TOOLS</h3><span class="text-[9px] text-emerald-300">BUILT-IN</span></div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button class="mano-workspace-tool" type="button" onclick="manoApplyEffectTool('cinematic')">🎞 Cinematic</button>
+              <button class="mano-workspace-tool" type="button" onclick="manoApplyEffectTool('bw')">◐ B&amp;W</button>
+              <button class="mano-workspace-tool" type="button" onclick="manoApplyEffectTool('vivid')">🌈 Vivid</button>
+              <button class="mano-workspace-tool" type="button" onclick="manoApplyEffectTool('soft')">☁ Soft</button>
+              <button class="mano-workspace-tool" type="button" onclick="manoApplyEffectTool('warm')">🌅 Warm</button>
+              <button class="mano-workspace-tool" type="button" onclick="manoApplyEffectTool('cool')">❄ Cool</button>
+              <button class="mano-workspace-tool" type="button" onclick="manoApplyEffectTool('dramatic')">🎭 Drama</button>
+              <button class="mano-workspace-tool" type="button" onclick="manoApplyEffectTool('glow')">✨ Glow</button>
+              <button class="mano-workspace-tool" type="button" onclick="manoApplyEffectTool('fade')">🌫 Fade</button>
+              <button class="mano-workspace-tool" type="button" onclick="manoApplyEffectTool('teal')">🌊 Teal</button>
+              <button class="mano-workspace-tool" type="button" onclick="manoApplyEffectTool('dreamy')">💫 Dreamy</button>
+              <button class="mano-workspace-tool" type="button" onclick="manoApplyEffectTool('none')">↺ Original</button>
+            </div>
+            <p class="text-[9px] text-slate-500">یہ موجودہ built-in effects ہیں؛ کوئی paid plugin یا subscription نہیں۔ منتخب effect preview پر لاگو ہوگا اور FX track میں نشان آئے گا۔</p>
+          </div>
+          </details>
         <!-- Workflow navigation stays outside the tools folder so Next remains visible. -->
                 <div id="workflowNavigationPanel" class="relative z-40 shrink-0 rounded-xl border-2 border-cyan-300/50 bg-[#080d1a] p-2.5 space-y-2 shadow-lg">
                   <div class="text-[10px] font-extrabold tracking-wider text-cyan-300">WORKFLOW STEPS</div>
@@ -5012,6 +5043,99 @@
       // Always start on the dashboard. The Studio opens only after the user
       // chooses an existing project or uploads a new video.
     });
+
+    // Interactive multitrack timeline. Timeline edits are stored with the active project.
+    let manoTimelineSelectedId = null;
+    const manoTimelineObjectUrls = new Set();
+    function manoProjectTimeline(){
+      const p=getActiveProject(); if(!p)return [];
+      if(!Array.isArray(p.manoTimeline))p.manoTimeline=[];
+      return p.manoTimeline;
+    }
+    function manoDurationSeconds(value){
+      if(typeof value==='number')return Math.max(1,value);
+      const parts=String(value||'0:30').split(':').map(Number);
+      return Math.max(1,parts.reduce((a,b)=>a*60+(Number(b)||0),0));
+    }
+    function manoTimelineSpan(){
+      const items=manoProjectTimeline();return Math.max(60,...items.map(x=>(Number(x.start)||0)+(Number(x.duration)||1)));
+    }
+    function manoRenderTimeline(){
+      const p=getActiveProject(),root=document.getElementById('manoTimelineTracks');if(!p||!root)return;
+      const items=manoProjectTimeline(),span=manoTimelineSpan(),width=Math.max(760,Math.ceil(span*18));
+      root.querySelectorAll('.mano-track-row').forEach(row=>{
+        const lane=row.querySelector('.mano-track-lane');if(!lane)return;
+        lane.style.width=width+'px';lane.innerHTML='';
+        const track=row.dataset.track;
+        const matches=items.filter(x=>x.track===track);
+        if(!matches.length){const empty=document.createElement('span');empty.className='absolute left-2 top-3 text-[9px] text-slate-600 pointer-events-none';empty.textContent=track==='V1'?'Drop main video clips here':track==='V2'?'Drop B-roll / images here':track==='V3'?'Drop titles here':track==='FX'?'Applied effects appear here':'Drop audio here';lane.appendChild(empty);}
+        matches.forEach(item=>{
+          const b=document.createElement('button');b.type='button';b.draggable=true;b.dataset.itemId=item.id;b.className='mano-timeline-clip '+item.kind+(item.id===manoTimelineSelectedId?' selected':'');b.textContent=item.label||item.kind;b.title=(item.label||item.kind)+' · '+formatTime(item.duration);
+          b.style.left=((Math.max(0,Number(item.start)||0)/span)*100)+'%';b.style.width=Math.max(48,(Number(item.duration)||1)/span*100)+'%';
+          b.onclick=()=>{manoTimelineSelectedId=item.id;manoRenderTimeline();const info=document.getElementById('manoTimelineSelection');if(info)info.textContent=item.label+' · '+item.track;};
+          b.ondragstart=e=>{e.dataTransfer.setData('text/plain',item.id);e.dataTransfer.effectAllowed='move';};
+          lane.appendChild(b);
+        });
+        lane.ondragover=e=>{e.preventDefault();row.classList.add('drop-target');};
+        lane.ondragleave=()=>row.classList.remove('drop-target');
+        lane.ondrop=e=>{e.preventDefault();row.classList.remove('drop-target');const id=e.dataTransfer.getData('text/plain'),item=items.find(x=>x.id===id);if(!item)return;const rect=lane.getBoundingClientRect(),x=Math.max(0,e.clientX-rect.left+lane.scrollLeft);item.start=Math.round((x/Math.max(1,rect.width))*span);item.track=track;manoTimelineSelectedId=id;manoCommitTimeline('Clip moved to '+track);};
+      });
+      const ruler=document.getElementById('manoTimelineRuler');if(ruler){ruler.innerHTML='';for(let n=0;n<=6;n++){const sp=document.createElement('span');sp.textContent=formatTime(Math.round(span*n/6));ruler.appendChild(sp);}ruler.parentElement.style.width=width+'px';}
+      const status=document.getElementById('manoTimelineStatus');if(status)status.textContent=items.length+' item(s) · '+formatTime(span)+' timeline length';
+      const slider=document.getElementById('manoTimelinePlayhead');if(slider)slider.max=span;
+    }
+    function manoCommitTimeline(message){
+      const p=getActiveProject();manoRenderTimeline();if(p){if(typeof saveProjectToLibrary==='function')saveProjectToLibrary(p).catch(()=>{});if(typeof saveEditingAutosave==='function')saveEditingAutosave(p);}
+      const status=document.getElementById('manoTimelineStatus');if(status)status.textContent=message||'Timeline updated';
+    }
+    function manoAddSelectedShort(){
+      const p=getActiveProject();if(!p?.clips?.length){showToast('First upload a video and create or select a Short.');return;}
+      const idx=p.videoMode==='full'?0:(state.selectedClipIdx||0),clip=p.clips[idx];if(!clip)return;
+      const bounds=getSelectedClipBounds(clip),items=manoProjectTimeline(),end=items.filter(x=>x.track==='V1').reduce((m,x)=>Math.max(m,x.start+x.duration),0);
+      const item={id:'mt-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),kind:'video',track:'V1',label:'Short '+(idx+1),start:end,duration:bounds.duration,sourceStart:bounds.start,clipIndex:idx};
+      items.push(item);manoTimelineSelectedId=item.id;manoCommitTimeline('Short '+(idx+1)+' added to V1');showToast('Selected Short added to the editing timeline.');
+    }
+    function manoAddTitle(){
+      const text=document.getElementById('overlayText')?.value?.trim();if(!text){showToast('Write a title in the Text tool first.');return;}
+      const items=manoProjectTimeline(),end=items.filter(x=>x.track==='V3').reduce((m,x)=>Math.max(m,x.start+x.duration),0);
+      const item={id:'mt-'+Date.now(),kind:'text',track:'V3',label:text.slice(0,32),text,start:end,duration:5};items.push(item);manoTimelineSelectedId=item.id;manoCommitTimeline('Title added to V3');
+    }
+    function manoImportTimelineMedia(fileList){
+      const files=Array.from(fileList||[]);if(!files.length)return;
+      const items=manoProjectTimeline();
+      files.forEach(file=>{
+        const url=URL.createObjectURL(file);manoTimelineObjectUrls.add(url);
+        const audio=file.type.startsWith('audio/'),image=file.type.startsWith('image/');
+        const track=audio?'A3':image?'V2':'V1',kind=audio?'audio':image?'image':'video';
+        const end=items.filter(x=>x.track===track).reduce((m,x)=>Math.max(m,x.start+x.duration),0);
+        items.push({id:'mt-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),kind,track,label:file.name,start:end,duration:audio?30:10,src:url,localOnly:true});
+      });
+      manoTimelineSelectedId=items[items.length-1]?.id||null;manoCommitTimeline(files.length+' local file(s) added');
+      showToast(files.length+' media file(s) added. Local imported files remain available in this browser session.');
+    }
+    function manoSplitSelected(){
+      const items=manoProjectTimeline(),i=items.findIndex(x=>x.id===manoTimelineSelectedId);if(i<0){showToast('Select a timeline clip first.');return;}
+      const item=items[i];if(item.duration<2){showToast('This clip is too short to split.');return;}
+      const half=Math.max(1,Math.floor(item.duration/2)),second={...item,id:'mt-'+Date.now(),start:item.start+half,duration:item.duration-half};
+      item.duration=half;items.splice(i+1,0,second);manoTimelineSelectedId=second.id;manoCommitTimeline('Selected clip split into two parts.');
+    }
+    function manoDeleteSelected(){
+      const items=manoProjectTimeline(),i=items.findIndex(x=>x.id===manoTimelineSelectedId);if(i<0){showToast('Select a timeline item first.');return;}
+      items.splice(i,1);manoTimelineSelectedId=null;const label=document.getElementById('manoTimelineSelection');if(label)label.textContent='No clip selected';manoCommitTimeline('Selected timeline item removed.');
+    }
+    function manoApplyEffectTool(effect){
+      if(typeof selectSharedVideoEffect==='function')selectSharedVideoEffect(effect);
+      const items=manoProjectTimeline();
+      if(effect==='none'){items.splice(0,items.length,...items.filter(x=>x.kind!=='effect'));manoCommitTimeline('Effect settings reset.');return;}
+      const item={id:'mtfx-'+Date.now(),kind:'effect',track:'FX',label:effect.toUpperCase(),start:0,duration:manoTimelineSpan()};
+      items.push(item);manoTimelineSelectedId=item.id;manoCommitTimeline(effect+' effect applied and added to FX track.');
+    }
+    function manoSeekTimeline(value){
+      const seconds=Math.max(0,Number(value)||0),out=document.getElementById('manoTimelineTime');if(out)out.textContent=formatTime(seconds);
+      const p=getActiveProject(),video=document.getElementById('realVideoElement');
+      if(p?.isRealVideo&&video&&Number.isFinite(video.duration)){video.currentTime=Math.min(seconds,Math.max(0,video.duration-.05));}
+    }
+    window.addEventListener('DOMContentLoaded',()=>setTimeout(manoRenderTimeline,250));
   </script>
 </body>
 </html>
