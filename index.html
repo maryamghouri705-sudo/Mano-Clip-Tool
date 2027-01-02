@@ -933,6 +933,47 @@
             </button>
           </div>
         </div>
+
+        <!-- Compact integrated editor workspace: isolated below the existing previews and timeline. -->
+        <section id="manoCompactEditorWorkspace" class="sapphire-card rounded-lg border border-cyan-400/15 p-2 mt-1 space-y-2 shrink-0">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[11px] font-extrabold tracking-wide text-white">EDITOR WORKSPACE</div>
+              <div class="text-[9px] text-slate-400">Integrated tracks · compact timeline</div>
+            </div>
+            <span class="text-[9px] text-cyan-300 font-semibold shrink-0">EDITING AREA</span>
+          </div>
+          <div class="grid grid-cols-[74px_minmax(0,1fr)] gap-1.5 text-[9px]">
+            <div class="flex items-center text-slate-300 font-semibold">VIDEO</div>
+            <div class="h-7 rounded border border-cyan-400/20 bg-[#080d1a] flex items-center px-2 gap-1 overflow-hidden">
+              <span class="rounded bg-cyan-500/20 border border-cyan-400/30 px-2 py-1 text-cyan-200 whitespace-nowrap">Main video</span>
+              <span class="rounded bg-sky-500/15 border border-sky-400/20 px-2 py-1 text-sky-200 whitespace-nowrap">Video / B-roll</span>
+              <span class="text-slate-500 whitespace-nowrap">Additional clips</span>
+            </div>
+            <div class="flex items-center text-slate-300 font-semibold">TEXT</div>
+            <div class="h-6 rounded border border-violet-400/20 bg-[#080d1a] flex items-center px-2 gap-1 overflow-hidden">
+              <span class="rounded bg-violet-500/20 px-2 py-0.5 text-violet-200 whitespace-nowrap">Titles · Captions · Stickers</span>
+            </div>
+            <div class="flex items-center text-slate-300 font-semibold">ORIGINAL</div>
+            <div class="h-6 rounded border border-emerald-400/20 bg-[#080d1a] flex items-center px-2">
+              <span class="rounded bg-emerald-500/15 px-2 py-0.5 text-emerald-200 whitespace-nowrap">Original audio track</span>
+            </div>
+            <div class="flex items-center text-slate-300 font-semibold">VOICE / MUSIC</div>
+            <div class="h-6 rounded border border-amber-400/20 bg-[#080d1a] flex items-center px-2 gap-1 overflow-hidden">
+              <span class="rounded bg-amber-500/15 px-2 py-0.5 text-amber-200 whitespace-nowrap">Mic recording</span>
+              <span class="rounded bg-pink-500/15 px-2 py-0.5 text-pink-200 whitespace-nowrap">Music / SFX</span>
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-2 border-t border-white/5 pt-1.5">
+            <span class="text-[9px] text-slate-400">EFFECTS</span>
+            <div class="flex items-center gap-1 overflow-x-auto">
+              <button type="button" data-video-effect="cinematic" onclick="selectSharedVideoEffect('cinematic')" title="Cinematic effect" class="shrink-0 rounded border border-white/10 bg-slate-900 px-2 py-1 text-[9px] text-slate-200"><span class="inline-block h-3 w-4 align-middle rounded-sm mr-1 bg-gradient-to-br from-slate-500 to-amber-900"></span>Cinema</button>
+              <button type="button" data-video-effect="bw" onclick="selectSharedVideoEffect('bw')" title="Black and white effect" class="shrink-0 rounded border border-white/10 bg-slate-900 px-2 py-1 text-[9px] text-slate-200"><span class="inline-block h-3 w-4 align-middle rounded-sm mr-1 bg-gradient-to-br from-white to-black"></span>B&W</button>
+              <button type="button" data-video-effect="vintage" onclick="selectSharedVideoEffect('vintage')" title="Vintage effect" class="shrink-0 rounded border border-white/10 bg-slate-900 px-2 py-1 text-[9px] text-slate-200"><span class="inline-block h-3 w-4 align-middle rounded-sm mr-1 bg-gradient-to-br from-yellow-700 to-orange-300"></span>Vintage</button>
+              <button type="button" data-video-effect="vivid" onclick="selectSharedVideoEffect('vivid')" title="Vivid effect" class="shrink-0 rounded border border-white/10 bg-slate-900 px-2 py-1 text-[9px] text-slate-200"><span class="inline-block h-3 w-4 align-middle rounded-sm mr-1 bg-gradient-to-br from-fuchsia-500 to-cyan-300"></span>Vivid</button>
+            </div>
+          </div>
+        </section>
       </section>
 
       <!-- RIGHT COLUMN: Clip & Framing + Extracted Viral Shorts List -->
