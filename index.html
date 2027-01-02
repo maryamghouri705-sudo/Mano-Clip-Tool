@@ -273,6 +273,31 @@
       #studioView > div.grid > section:last-child { overflow:visible; }
     }
 
+
+    /* Equal preview viewports; keep the actual video fully visible. */
+    #studioView #previewFrame,
+    #studioView #selectedClipPreviewFrame {
+      box-sizing:border-box !important; display:flex !important; align-items:center !important; justify-content:center !important;
+      width:100% !important; min-width:0 !important; max-width:100% !important;
+      height:clamp(220px, 42vh, 340px) !important; min-height:clamp(220px, 42vh, 340px) !important; max-height:340px !important;
+      flex:0 0 auto !important; margin-left:0 !important; margin-right:0 !important; aspect-ratio:16 / 9 !important;
+    }
+    #studioView #previewFrame video, #studioView #previewFrame canvas, #studioView #previewFrame iframe, #studioView #selectedClipVideoElement {
+      object-fit:contain !important; object-position:center center !important;
+    }
+    #studioView #timelinePanel { display:none !important; }
+    #studioView .preview-zoom-btn {
+      min-width:24px !important; height:24px !important; padding:0 6px !important; border:1px solid rgba(45,212,191,.35) !important;
+      border-radius:6px !important; background:#101a2a !important; color:#a5f3fc !important; font-size:12px !important;
+      font-weight:800 !important; line-height:1 !important; cursor:pointer !important;
+    }
+    #studioView .preview-fit-btn { min-width:32px !important; font-size:9px !important; }
+    #studioView #previewFrame:fullscreen, #studioView #selectedClipPreviewFrame:fullscreen {
+      width:100vw !important; height:100vh !important; max-height:100vh !important; min-height:100vh !important; background:#000 !important;
+    }
+    #studioView #previewFrame:fullscreen video, #studioView #previewFrame:fullscreen canvas, #studioView #previewFrame:fullscreen iframe, #studioView #selectedClipPreviewFrame:fullscreen video {
+      width:100% !important; height:100% !important; object-fit:contain !important;
+    }
     /* Match both video preview windows to the same landscape viewport. */
     #studioView #selectedClipPreviewFrame {
       display:block !important;
@@ -660,6 +685,11 @@
           <!-- Player Header -->
           <div class="w-full flex items-center justify-between mb-2">
             <span class="text-xs font-extrabold text-white">Full Original Video</span>
+<div class="flex items-center gap-1 shrink-0" aria-label="full preview zoom controls">
+<button type="button" onclick="setPreviewZoom('full',-0.15)" class="preview-zoom-btn" title="Zoom out">−</button>
+<button type="button" onclick="setPreviewZoom('full',0.15)" class="preview-zoom-btn" title="Zoom in">+</button>
+<button type="button" onclick="resetPreviewZoom('full')" class="preview-zoom-btn preview-fit-btn" title="Fit video">Fit</button>
+<button type="button" onclick="togglePreviewFullscreen('full')" class="preview-zoom-btn" title="Full screen">⛶</button></div>
             <div class="flex items-center gap-2">
               <!-- Live Audio Status Pill -->
               <span id="audioStatusPill" class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-bold text-emerald-300">
@@ -744,6 +774,11 @@
         <div class="sapphire-card rounded-xl p-2 flex flex-col gap-1.5 min-w-0 min-h-0 overflow-hidden">
           <div class="flex items-center justify-between shrink-0">
             <span id="selectedPreviewTitle" class="text-xs font-extrabold text-white">Selected Short Preview</span>
+<div class="flex items-center gap-1 shrink-0" aria-label="short preview zoom controls">
+<button type="button" onclick="setPreviewZoom('short',-0.15)" class="preview-zoom-btn" title="Zoom out">−</button>
+<button type="button" onclick="setPreviewZoom('short',0.15)" class="preview-zoom-btn" title="Zoom in">+</button>
+<button type="button" onclick="resetPreviewZoom('short')" class="preview-zoom-btn preview-fit-btn" title="Fit video">Fit</button>
+<button type="button" onclick="togglePreviewFullscreen('short')" class="preview-zoom-btn" title="Full screen">⛶</button></div>
             <span id="shortsBadgeCount" class="px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 text-[10px] font-bold">0 Clips</span>
             <span id="selectedShortTiming" class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[9px] font-bold">Select a Short</span>
           </div>
@@ -4639,6 +4674,40 @@
     // The modal and both file inputs are already parsed above this script.
     // Bind immediately; the DOMContentLoaded call below remains a safe no-op repeat.
     bindVideoUploadInputs();
+
+
+    const manoPreviewZoom = { full: 1, short: 1 };
+    function setPreviewZoom(mode, delta) {
+      if (!Object.prototype.hasOwnProperty.call(manoPreviewZoom, mode)) return;
+      manoPreviewZoom[mode] = Math.max(1, Math.min(2.5, manoPreviewZoom[mode] + Number(delta || 0)));
+      applyPreviewZoom(mode);
+    }
+    function resetPreviewZoom(mode) {
+      if (!Object.prototype.hasOwnProperty.call(manoPreviewZoom, mode)) return;
+      manoPreviewZoom[mode] = 1;
+      applyPreviewZoom(mode);
+    }
+    function applyPreviewZoom(mode) {
+      const ids = mode === 'full' ? ['realVideoElement','sampleStudioCanvas','studioExternalVideoFrame'] : ['selectedClipVideoElement'];
+      ids.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) { el.style.transformOrigin = 'center center'; el.style.transform = manoPreviewZoom[mode] === 1 ? '' : 'scale(' + manoPreviewZoom[mode] + ')'; }
+      });
+      const frame = document.getElementById(mode === 'full' ? 'previewFrame' : 'selectedClipPreviewFrame');
+      if (frame) frame.dataset.zoom = manoPreviewZoom[mode].toFixed(2) + 'x';
+    }
+    async function togglePreviewFullscreen(mode) {
+      const frame = document.getElementById(mode === 'full' ? 'previewFrame' : 'selectedClipPreviewFrame');
+      if (!frame) return;
+      try {
+        if (document.fullscreenElement === frame) await document.exitFullscreen();
+        else if (frame.requestFullscreen) await frame.requestFullscreen();
+        else showToast('Full screen is not supported in this browser');
+      } catch (err) { showToast('Could not open full screen: ' + (err.message || 'Browser restriction')); }
+    }
+    window.setPreviewZoom = setPreviewZoom;
+    window.resetPreviewZoom = resetPreviewZoom;
+    window.togglePreviewFullscreen = togglePreviewFullscreen;
 
     // Initialize on load
     window.addEventListener('DOMContentLoaded', async () => {
