@@ -23,6 +23,18 @@
         }
       }
     }
+
+    function toggleManoToolsSidebar(){
+      const sidebar=document.getElementById('manoToolsSidebar');
+      const center=document.getElementById('manoCenterColumn');
+      const button=document.getElementById('manoToggleToolsBtn');
+      if(!sidebar||!center||!button)return;
+      const collapsed=sidebar.classList.toggle('mano-sidebar-collapsed');
+      center.classList.toggle('mano-tools-collapsed',collapsed);
+      button.setAttribute('aria-expanded',String(!collapsed));
+      button.textContent=collapsed?'▶ Tools':'◀ Tools';
+      button.title=collapsed?'Show tools panel':'Hide tools panel';
+    }
   </script>
   <style>
     body {
@@ -197,6 +209,25 @@
       #studioView #viralShortsContainer { max-height: 260px; }
     }
 
+
+    /* Compact EDIUS-inspired lower multitrack workspace */
+    .mano-edit-workspace{background:#0b1220;border-color:rgba(56,189,248,.2);min-width:0}
+    .mano-workspace-tool{border:1px solid rgba(148,163,184,.2);border-radius:5px;padding:4px 8px;background:#172235;color:#dbeafe;font-size:10px;font-weight:700;white-space:nowrap}
+    .mano-workspace-tool:hover{background:#1e3a5f;border-color:rgba(56,189,248,.55)}
+    .mano-timeline-ruler,.mano-track-row{display:grid;grid-template-columns:132px minmax(620px,1fr);min-width:0}
+    .mano-timeline-ruler{height:27px;background:#101a2b;border-bottom:1px solid #334155}
+    .mano-track-label{display:flex;align-items:center;gap:7px;padding:0 7px;background:#111b2b;border-right:1px solid #334155;color:#a9bbd0;font-size:9px;white-space:nowrap;overflow:hidden}
+    .mano-track-label b{display:inline-flex;align-items:center;justify-content:center;width:25px;height:21px;border-radius:3px;background:#164e63;color:#cffafe;font-size:10px}
+    .mano-track-label.audio b{background:#166534;color:#dcfce7}
+    .mano-track-label .track-actions{margin-left:auto;color:#64748b}
+    .mano-ruler-scale{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:0 9px;color:#94a3b8;font:9px ui-monospace,monospace;white-space:nowrap;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(16.666% - 1px),rgba(148,163,184,.12) calc(16.666% - 1px),rgba(148,163,184,.12) 16.666%)}
+    .mano-timeline-scroll{overflow-x:auto;overscroll-behavior-x:contain}
+    .mano-track-row{height:34px;border-bottom:1px solid rgba(100,116,139,.22)}
+    .mano-track-lane{position:relative;display:flex;align-items:center;min-width:620px;padding:3px 8px;background-color:#0a1120;background-image:repeating-linear-gradient(90deg,transparent 0,transparent calc(16.666% - 1px),rgba(148,163,184,.08) calc(16.666% - 1px),rgba(148,163,184,.08) 16.666%)}
+    .mano-track-lane.audio-lane{background-color:#0b1720}
+    .mano-empty-track{color:#53657b;font-size:9px;border:1px dashed rgba(100,116,139,.22);border-radius:3px;padding:3px 8px;width:100%}
+    @media(min-width:1024px){#manoCenterColumn.mano-tools-collapsed{grid-column:span 10 / span 10}#manoToolsSidebar.mano-sidebar-collapsed{display:none}}
+    @media(max-width:1023px){.mano-timeline-ruler,.mano-track-row{grid-template-columns:112px minmax(620px,1fr)}#manoToolsSidebar.mano-sidebar-collapsed{display:none}}
   </style>
   <style>
     /* Stable studio layout: one workflow row, matched preview cards and a shared timeline. */
@@ -775,7 +806,7 @@
       </section>
 
       <!-- CENTER COLUMN: 9:16 Player + Full Working Audio Bar + Timeline -->
-      <section class="lg:col-span-8 flex flex-col gap-1.5 min-h-0 overflow-visible lg:overflow-hidden">
+      <section id="manoCenterColumn" class="lg:col-span-8 flex flex-col gap-1.5 min-h-0 overflow-visible lg:overflow-hidden">
         
         <!-- Dual preview frames: uploaded original video and generated clips -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-1.5 flex-1 min-h-0">
@@ -931,10 +962,42 @@
           </div>
         </div>
 
+        <!-- Mano multitrack editing workspace: below the existing preview and original timeline -->
+        <section id="manoMultitrackWorkspace" class="mano-edit-workspace sapphire-card rounded-lg overflow-hidden shrink-0">
+          <div class="flex items-center justify-between gap-2 px-2 py-1.5 border-b border-slate-700/80 bg-[#0a1020]">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-[11px] font-black tracking-wide text-cyan-200">MANO EDIT WORKSPACE</span>
+              <span class="hidden sm:inline text-[9px] text-slate-500">Multitrack timeline</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" class="mano-workspace-tool" title="Add video or image">＋ Media</button>
+              <button type="button" class="mano-workspace-tool" title="Add a title track">T Text</button>
+              <button type="button" class="mano-workspace-tool" title="Add audio track">♫ Audio</button>
+              <button type="button" id="manoToggleToolsBtn" onclick="toggleManoToolsSidebar()" aria-expanded="true" aria-controls="manoToolsSidebar" class="mano-workspace-tool mano-tools-toggle">◀ Tools</button>
+            </div>
+          </div>
+          <div class="mano-timeline-ruler">
+            <div class="mano-track-label ruler-label">TRACKS</div>
+            <div class="mano-ruler-scale"><span>00:00:00:00</span><span>00:00:05:00</span><span>00:00:10:00</span><span>00:00:15:00</span><span>00:00:20:00</span><span>00:00:25:00</span><span>00:00:30:00</span></div>
+          </div>
+          <div class="mano-timeline-scroll">
+            <div class="mano-track-row"><div class="mano-track-label"><b>V3</b><span>Titles</span><span class="track-actions">🔒 ◖</span></div><div class="mano-track-lane"><div class="mano-empty-track">Title / caption clips</div></div></div>
+            <div class="mano-track-row"><div class="mano-track-label"><b>V2</b><span>B-roll / images</span><span class="track-actions">🔒 ◖</span></div><div class="mano-track-lane"><div class="mano-empty-track">Additional video and B-roll</div></div></div>
+            <div class="mano-track-row"><div class="mano-track-label"><b>V1</b><span>Main video</span><span class="track-actions">🔒 ◖</span></div><div class="mano-track-lane"><div class="mano-empty-track">Main video clips</div></div></div>
+            <div class="mano-track-row"><div class="mano-track-label audio"><b>A1</b><span>Original audio</span><span class="track-actions">🔒 ◖</span></div><div class="mano-track-lane audio-lane"><div class="mano-empty-track">Original sound</div></div></div>
+            <div class="mano-track-row"><div class="mano-track-label audio"><b>A2</b><span>Voice recording</span><span class="track-actions">🔒 ◖</span></div><div class="mano-track-lane audio-lane"><div class="mano-empty-track">Microphone / voice-over</div></div></div>
+            <div class="mano-track-row"><div class="mano-track-label audio"><b>A3</b><span>Music / SFX</span><span class="track-actions">🔒 ◖</span></div><div class="mano-track-lane audio-lane"><div class="mano-empty-track">Music and sound effects</div></div></div>
+          </div>
+          <div class="flex items-center justify-between gap-2 px-2 py-1 border-t border-slate-700/70 bg-[#0a1020] text-[9px] text-slate-500">
+            <span>Video · B-roll · Titles · Original audio · Voice · Music</span>
+            <span>Timeline workspace preview</span>
+          </div>
+        </section>
+
       </section>
 
       <!-- RIGHT COLUMN: Clip & Framing + Extracted Viral Shorts List -->
-      <section class="lg:col-span-2 sapphire-card rounded-lg p-1.5 flex flex-col gap-1 h-auto lg:h-full max-h-none lg:max-h-full min-h-0 overflow-visible lg:overflow-hidden">
+      <section id="manoToolsSidebar" class="lg:col-span-2 sapphire-card rounded-lg p-1.5 flex flex-col gap-1 h-auto lg:h-full max-h-none lg:max-h-full min-h-0 overflow-visible lg:overflow-hidden">
         <details id="audioMasterFolder" class="shrink-0 rounded-xl border border-violet-400/30 bg-[#0b1020] overflow-hidden">
           <summary class="list-none flex items-center justify-between gap-3 cursor-pointer select-none px-3 py-3 text-sm font-extrabold text-violet-200 hover:bg-violet-400/10"><span>♫ AUDIO MASTER TOOLS</span><span class="text-[10px] font-bold text-violet-300">Click to open ▾</span></summary>
           <section id="audioMasterPanel" class="max-h-[58vh] overflow-y-auto overscroll-contain rounded-b-xl border-t border-violet-400/20 bg-gradient-to-br from-[#111329] via-[#0b1224] to-[#071b26] shadow-lg shadow-violet-950/20">
