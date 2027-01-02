@@ -2079,45 +2079,52 @@
 
     // Auto-save editor controls per source video. Only lightweight settings are stored;
     // the original video file itself is never copied into localStorage.
-    function getEditingAutosaveKey(project) {
+    function getModeEditingSettings(project=getActiveProject(), mode=project?.videoMode||'short') {
+      if(!project) return {};
+      if(mode==='full') return project.fullVideoEditSettings || project.editSettings || {};
+      return project.shortEditSettings || project.editSettings || {};
+    }
+    function saveModeEditingSettings(project, settings, mode=project?.videoMode||'short') {
+      if(!project) return;
+      if(mode==='full') project.fullVideoEditSettings={...(project.fullVideoEditSettings||{}),...settings};
+      else { project.shortEditSettings={...(project.shortEditSettings||{}),...settings}; project.editSettings={...(project.editSettings||{}),...settings}; }
+    }
+        function getEditingAutosaveKey(project, mode=project?.videoMode||'short') {
       const file=project?.sourceFile;
-      if(file) return 'mano-edit-settings-v1:'+encodeURIComponent([file.name,file.size,file.lastModified].join('|'));
-      return project?.id ? 'mano-edit-settings-v1:'+encodeURIComponent(project.id) : null;
+      const identity=file?[file.name,file.size,file.lastModified].join('|'):(project?.id||'unknown');
+      return 'mano-edit-settings-v2:'+encodeURIComponent(identity+':'+mode);
     }
     function saveEditingAutosave(project=getActiveProject()) {
-      const key=getEditingAutosaveKey(project); if(!key) return;
-      const ids=['brightnessEdit','contrastEdit','saturationEdit','warmthEdit','effectStrength','effectLight','effectContrast','effectColor','effectWarmth','overlayText','overlayLanguage','overlayPosition','fullBrightness','fullContrast','fullSaturation','fullWarmth','fullOverlayText','fullOverlayLanguage','fullOverlayPosition'];
-      const values={};
-      ids.forEach(id=>{const el=document.getElementById(id);if(el) values[id]=el.value;});
-      values.effects=getSelectedVideoEffects(); values.effect=values.effects.at(-1)||'none';
-      try { localStorage.setItem(key,JSON.stringify({version:1,values,savedAt:Date.now()})); }
-      catch(err) { console.warn('Editor autosave unavailable:',err); }
+      const mode=project?.videoMode||'short', key=getEditingAutosaveKey(project,mode);
+      if(!key)return;
+      const ids=['brightnessEdit','contrastEdit','saturationEdit','warmthEdit','effectStrength','effectLight','effectContrast','effectColor','effectWarmth','overlayText','overlayLanguage','overlayPosition'];
+      const values={}; ids.forEach(id=>{const el=document.getElementById(id);if(el)values[id]=el.value;});
+      values.effects=getSelectedVideoEffects();values.effect=values.effects.at(-1)||'none';
+      try{localStorage.setItem(key,JSON.stringify({version:2,values,savedAt:Date.now()}));}catch(err){console.warn('Editor autosave unavailable:',err);}
     }
     function restoreEditingAutosave(project) {
-      const key=getEditingAutosaveKey(project); if(!key) return false;
+      const mode=project?.videoMode||'short',key=getEditingAutosaveKey(project,mode);
       try {
         const saved=JSON.parse(localStorage.getItem(key)||'null');
-        if(!saved || saved.version!==1 || !saved.values) return false;
-        Object.entries(saved.values).forEach(([id,value])=>{const el=document.getElementById(id);if(el) el.value=value;});
-        const effects=Array.isArray(saved.values.effects)?saved.values.effects.filter(x=>x&&x!=='none'):(saved.values.effect&&saved.values.effect!=='none'?[saved.values.effect]:[]);
+        if(!saved?.values)return false;
+        const v=saved.values;
+        Object.entries(v).forEach(([id,value])=>{const el=document.getElementById(id);if(el)el.value=value;});
+        const effects=Array.isArray(v.effects)?v.effects.filter(x=>x&&x!=='none'):(v.effect&&v.effect!=='none'?[v.effect]:[]);
         document.querySelectorAll('[data-video-effect]').forEach(b=>{
           const active=effects.includes(b.dataset.videoEffect)||(b.dataset.videoEffect==='none'&&!effects.length);
-          b.classList.toggle('selected',active);
-          b.classList.toggle('border-violet-400/60',active&&b.dataset.videoEffect!=='none');
-          b.classList.toggle('bg-violet-500/15',active&&b.dataset.videoEffect!=='none');
-          b.classList.toggle('border-white/10',!active);
+          b.classList.toggle('selected',active);b.classList.toggle('border-violet-400/60',active&&b.dataset.videoEffect!=='none');b.classList.toggle('bg-violet-500/15',active&&b.dataset.videoEffect!=='none');b.classList.toggle('border-white/10',!active);
           if(active&&b.dataset.videoEffect==='none')b.classList.add('border-cyan-400/60','bg-cyan-500/15');
+          if(!active)b.classList.remove('border-cyan-400/60','bg-cyan-500/15');
         });
-        const v=saved.values;
         const tuning={strength:Number(v.effectStrength??100),light:Number(v.effectLight??100),contrast:Number(v.effectContrast??100),color:Number(v.effectColor??100),warmth:Number(v.effectWarmth??0)};
-        const shared={brightness:Number(v.brightnessEdit??100),contrast:Number(v.contrastEdit??100),saturation:Number(v.saturationEdit??100),warmth:Number(v.warmthEdit??0),effect:effects.at(-1)||'none',effects,effectTuning:tuning,overlayText:v.overlayText||'',overlayLanguage:v.overlayLanguage||'en',overlayPosition:v.overlayPosition||'bottom'};
-        project.editSettings={...(project.editSettings||{}),...shared};
-        project.effectTuning=tuning;
-        project.fullVideoEditSettings={...(project.fullVideoEditSettings||{}),...shared};
+        const settings={brightness:Number(v.brightnessEdit??100),contrast:Number(v.contrastEdit??100),saturation:Number(v.saturationEdit??100),warmth:Number(v.warmthEdit??0),effect:effects.at(-1)||'none',effects,effectTuning:tuning,overlayText:v.overlayText||'',overlayLanguage:v.overlayLanguage||'en',overlayPosition:v.overlayPosition||'bottom'};
+        saveModeEditingSettings(project,settings,mode);
+        if(mode==='short')project.effectTuning=tuning;
         return true;
-      } catch(err) { console.warn('Editor autosave restore skipped:',err); return false; }
+      }catch(err){console.warn('Editor autosave restore skipped:',err);return false;}
     }
-    function updateLiveColorFinishing() {
+
+        function updateLiveColorFinishing() {
       updateEffectTuning();
     }
 
@@ -2160,38 +2167,26 @@
     }
     function selectSharedVideoEffect(effect){
       const buttons=Array.from(document.querySelectorAll('[data-video-effect]'));
-      const target=buttons.find(b=>b.dataset.videoEffect===effect);
-      if(!target)return;
-      if(originalVideoPreviewMode){
-        originalVideoPreviewMode=false;
-        const originalButton=document.getElementById('originalVideoToggle');
-        if(originalButton){originalButton.textContent='Show Original Video';originalButton.setAttribute('aria-pressed','false');originalButton.classList.remove('bg-emerald-500/25','border-emerald-300');}
-      }
-      if(effect==='none') buttons.forEach(button=>button.classList.remove('selected'));
-      else target.classList.toggle('selected');
+      const target=buttons.find(b=>b.dataset.videoEffect===effect);if(!target)return;
+      if(originalVideoPreviewMode){originalVideoPreviewMode=false;const ob=document.getElementById('originalVideoToggle');if(ob){ob.textContent='Show Original Video';ob.setAttribute('aria-pressed','false');ob.classList.remove('bg-emerald-500/25','border-emerald-300');}}
+      if(effect==='none')buttons.forEach(b=>b.classList.remove('selected'));else target.classList.toggle('selected');
       const selected=getSelectedVideoEffects();
-      buttons.forEach(button=>{
-        const active=button.dataset.videoEffect==='none'?!selected.length:selected.includes(button.dataset.videoEffect);
-        button.classList.toggle('selected',active);
-        button.classList.toggle('border-violet-400/60',active&&button.dataset.videoEffect!=='none');
-        button.classList.toggle('bg-violet-500/15',active&&button.dataset.videoEffect!=='none');
-        button.classList.toggle('border-white/10',!active);
-        if(active&&button.dataset.videoEffect==='none')button.classList.add('border-cyan-400/60','bg-cyan-500/15');
-        if(!active)button.classList.remove('border-cyan-400/60','bg-cyan-500/15');
-      });
-      const p=getActiveProject();
-      if(p){p.editSettings={...(p.editSettings||{}),effects:selected,effect:selected.at(-1)||'none'};p.fullVideoEditSettings={...(p.fullVideoEditSettings||{}),effects:selected,effect:selected.at(-1)||'none'};}
-      updateEditingTextPreview();
-      saveEditingAutosave(p);
+      buttons.forEach(b=>{const active=b.dataset.videoEffect==='none'?!selected.length:selected.includes(b.dataset.videoEffect);b.classList.toggle('selected',active);b.classList.toggle('border-violet-400/60',active&&b.dataset.videoEffect!=='none');b.classList.toggle('bg-violet-500/15',active&&b.dataset.videoEffect!=='none');b.classList.toggle('border-white/10',!active);if(active&&b.dataset.videoEffect==='none')b.classList.add('border-cyan-400/60','bg-cyan-500/15');if(!active)b.classList.remove('border-cyan-400/60','bg-cyan-500/15');});
+      const p=getActiveProject(),mode=p?.videoMode||'short',current=getModeEditingSettings(p,mode);
+      saveModeEditingSettings(p,{...current,effects:selected,effect:selected.at(-1)||'none'},mode);
+      updateEditingTextPreview();saveEditingAutosave(p);
     }
-    function updateEffectTuning() {
+        function updateEffectTuning() {
       updateEditingTextPreview();
-      const p=getActiveProject();
-      if(p) { p.effectTuning={strength:Number(document.getElementById('effectStrength')?.value ?? 100),light:Number(document.getElementById('effectLight')?.value ?? 100),contrast:Number(document.getElementById('effectContrast')?.value ?? 100),color:Number(document.getElementById('effectColor')?.value ?? 100),warmth:Number(document.getElementById('effectWarmth')?.value ?? 0)}; p.editSettings={...(p.editSettings||{}),effectTuning:p.effectTuning,effects:getSelectedVideoEffects(),effect:getSelectedVideoEffects().at(-1)||'none'}; p.fullVideoEditSettings={...(p.fullVideoEditSettings||{}),effectTuning:p.effectTuning,effects:getSelectedVideoEffects(),effect:getSelectedVideoEffects().at(-1)||'none'}; }
+      const p=getActiveProject(),mode=p?.videoMode||'short',current=getModeEditingSettings(p,mode);
+      const tuning={strength:Number(document.getElementById('effectStrength')?.value??100),light:Number(document.getElementById('effectLight')?.value??100),contrast:Number(document.getElementById('effectContrast')?.value??100),color:Number(document.getElementById('effectColor')?.value??100),warmth:Number(document.getElementById('effectWarmth')?.value??0)};
+      const selected=getSelectedVideoEffects();
+      saveModeEditingSettings(p,{...current,effectTuning:tuning,effects:selected,effect:selected.at(-1)||'none'},mode);
+      if(p&&mode==='short')p.effectTuning=tuning;
       saveEditingAutosave(p);
     }
 
-    function resetEffectTuning() {
+        function resetEffectTuning() {
       const defaults={effectStrength:100,effectLight:100,effectContrast:100,effectColor:100,effectWarmth:0};
       Object.entries(defaults).forEach(([id,value])=>{
         const el=document.getElementById(id); if(el) el.value=value;
@@ -2267,52 +2262,29 @@
     }
 
     function updateEditingTextPreview() {
-      const preview = document.getElementById('selectedClipVideoElement');
+      const p=getActiveProject(),mode=p?.videoMode||'short',settings=getModeEditingSettings(p,mode);
+      const preview=document.getElementById('selectedClipVideoElement');
       const effects=getSelectedVideoEffects();
-      const strength = Math.max(0, Math.min(2, Number(document.getElementById('effectStrength')?.value ?? 100) / 100));
-      const light = Number(document.getElementById('effectLight')?.value ?? 100);
-      const detail = Number(document.getElementById('effectContrast')?.value ?? 100);
-      const color = Number(document.getElementById('effectColor')?.value ?? 100);
-      const warmth = Number(document.getElementById('effectWarmth')?.value ?? 0);
+      const strength=Math.max(0,Math.min(2,Number(document.getElementById('effectStrength')?.value??settings.effectTuning?.strength??100)/100));
+      const light=Number(document.getElementById('effectLight')?.value??settings.effectTuning?.light??100);
+      const detail=Number(document.getElementById('effectContrast')?.value??settings.effectTuning?.contrast??100);
+      const color=Number(document.getElementById('effectColor')?.value??settings.effectTuning?.color??100);
+      const warmth=Number(document.getElementById('effectWarmth')?.value??settings.effectTuning?.warmth??0);
       const base=effects.map(x=>getVideoEffectFilter(x,strength)).filter(Boolean).join(' ');
-
-      ['effectStrength','effectLight','effectContrast','effectColor','effectWarmth'].forEach(id => {
-        const el=document.getElementById(id), label=document.getElementById(id+'Value');
-        if(el && label) label.textContent=el.value+'%';
+      ['effectStrength','effectLight','effectContrast','effectColor','effectWarmth'].forEach(id=>{const el=document.getElementById(id),label=document.getElementById(id+'Value');if(el&&label)label.textContent=el.value+'%';});
+      const filter=originalVideoPreviewMode?'none':(base+' brightness('+light+'%) contrast('+detail+'%) saturate('+color+'%) sepia('+warmth+'%)');
+      if(preview)preview.style.filter=filter;
+      const fullPreview=document.getElementById('realVideoElement');if(fullPreview)fullPreview.style.filter=filter;
+      const canvas=document.getElementById('sampleStudioCanvas');if(canvas)canvas.style.filter=filter;
+      const text=(document.getElementById('overlayText')?.value||'').trim(),language=document.getElementById('overlayLanguage')?.value||'en',position=document.getElementById('overlayPosition')?.value||'bottom';
+      [document.getElementById('shortTextPreviewOverlay'),document.getElementById('fullVideoTextPreview')].forEach(overlay=>{
+        if(!overlay)return;overlay.textContent=text;overlay.dir=language==='ur'?'rtl':'ltr';overlay.style.fontFamily=language==='ur'?'"Noto Nastaliq Urdu", "Noto Naskh Arabic", Arial':'Arial, sans-serif';overlay.style.top=position==='top'?'8%':position==='middle'?'46%':'82%';overlay.classList.toggle('hidden',!text);
       });
-      const previewFilter = originalVideoPreviewMode ? 'none' : (base + ' brightness('+light+'%) contrast('+detail+'%) saturate('+color+'%) sepia('+warmth+'%)');
-      // Apply the same selected gallery look to every in-app video preview surface.
-      // The main player can be a canvas (sampleStudioCanvas) rather than an HTML video,
-      // so filtering only the two video elements leaves that preview unchanged.
-      if (preview) preview.style.filter = previewFilter;
-      const fullPreview = document.getElementById('realVideoElement');
-      if (fullPreview) fullPreview.style.filter = previewFilter;
-      const mainCanvasPreview = document.getElementById('sampleStudioCanvas');
-      if (mainCanvasPreview) mainCanvasPreview.style.filter = previewFilter;
-      const overlay = document.getElementById('shortTextPreviewOverlay');
-      const text = (document.getElementById('overlayText')?.value || '').trim();
-      if (overlay) {
-        overlay.textContent = text;
-        overlay.dir = document.getElementById('overlayLanguage')?.value === 'ur' ? 'rtl' : 'ltr';
-        overlay.style.fontFamily = overlay.dir === 'rtl' ? '"Noto Nastaliq Urdu", "Noto Naskh Arabic", Arial' : 'Arial, sans-serif';
-        overlay.style.top = (document.getElementById('overlayPosition')?.value || 'bottom') === 'top' ? '8%' : (document.getElementById('overlayPosition')?.value || 'bottom') === 'middle' ? '46%' : '82%';
-        overlay.classList.toggle('hidden', !text);
-      }
-      const fullOverlay=document.getElementById('fullVideoTextPreview');
-      if(fullOverlay){
-        fullOverlay.textContent=text;
-        fullOverlay.dir=document.getElementById('overlayLanguage')?.value==='ur'?'rtl':'ltr';
-        fullOverlay.style.fontFamily=fullOverlay.dir==='rtl'?'"Noto Nastaliq Urdu", "Noto Naskh Arabic", Arial':'Arial, sans-serif';
-        const position=document.getElementById('overlayPosition')?.value||'bottom';
-        fullOverlay.style.top=position==='top'?'8%':position==='middle'?'46%':'82%';
-        fullOverlay.classList.toggle('hidden',!text);
-      }
-      const p=getActiveProject();
-      if(p){const sharedText={overlayText:text,overlayLanguage:document.getElementById('overlayLanguage')?.value||'en',overlayPosition:document.getElementById('overlayPosition')?.value||'bottom'};p.editSettings={...(p.editSettings||{}),...sharedText};p.fullVideoEditSettings={...(p.fullVideoEditSettings||{}),...sharedText};}
-      saveEditingAutosave();
+      if(p)saveModeEditingSettings(p,{...settings,effects,effect:effects.at(-1)||'none',effectTuning:{strength,light,contrast:detail,color,warmth},overlayText:text,overlayLanguage:language,overlayPosition:position},mode);
+      saveEditingAutosave(p);
     }
 
-    function clearEditingText() {
+        function clearEditingText() {
       const input = document.getElementById('overlayText');
       if (input) input.value = '';
       updateEditingTextPreview();
@@ -2366,7 +2338,8 @@
       const overlayText = (document.getElementById('overlayText')?.value || '').trim().slice(0,180);
       const overlayLanguage = document.getElementById('overlayLanguage')?.value || 'en';
       const overlayPosition = document.getElementById('overlayPosition')?.value || 'bottom';
-      proj.editSettings = { ...(proj.editSettings||{}), ratio, subject, quality, zoom, brightness, contrast, saturation, warmth, effect:effects.at(-1)||'none', effects, effectTuning, overlayText, overlayLanguage, overlayPosition, appliedAt: Date.now() };
+      const modeSettings={...getModeEditingSettings(proj,mode),ratio,subject,quality,zoom,brightness,contrast,saturation,warmth,effect:effects.at(-1)||'none',effects,effectTuning,overlayText,overlayLanguage,overlayPosition,appliedAt:Date.now()};
+      saveModeEditingSettings(proj,modeSettings,mode);
       saveEditingAutosave(proj);
       showEditingProgress(75, 'Saving color correction and final export settings…');
       await waitForVisibleProgress();
@@ -4271,7 +4244,7 @@
           };
 
           // Build the effect filter once per export, not for every video frame.
-          const finishSettings = proj.editSettings || {};
+          const finishSettings = getModeEditingSettings(proj,proj.videoMode||'short');
           const effectTuning = finishSettings.effectTuning || {};
           const effectStrength = Math.max(0, Math.min(2, Number(effectTuning.strength ?? 100) / 100));
           const exportEffectFilter = 'brightness(' + Math.max(70, Math.min(130, Number(finishSettings.brightness ?? 100))) + '%) contrast(' + Math.max(70, Math.min(140, Number(finishSettings.contrast ?? 100))) + '%) saturate(' + Math.max(0, Math.min(150, Number(finishSettings.saturation ?? 100))) + '%) sepia(' + Math.max(0, Math.min(40, Number(finishSettings.warmth ?? 0)) ) + '%) brightness('+(effectTuning.light ?? 100)+'%) contrast('+(effectTuning.contrast ?? 100)+'%) saturate('+(effectTuning.color ?? 100)+'%) sepia('+(effectTuning.warmth ?? 0)+'%)' + (Array.isArray(finishSettings.effects) ? finishSettings.effects : [finishSettings.effect]).map(x => getVideoEffectFilter(x, effectStrength)).filter(Boolean).join(' ');
