@@ -701,7 +701,9 @@
 
       <!-- RIGHT COLUMN: Clip & Framing + Extracted Viral Shorts List -->
       <section class="lg:col-span-2 sapphire-card rounded-lg p-1.5 flex flex-col gap-1 h-auto lg:h-full max-h-none lg:max-h-full min-h-0 overflow-visible lg:overflow-hidden">
-        <section id="audioMasterPanel" class="shrink-0 max-h-[58vh] overflow-y-auto overscroll-contain rounded-xl border border-violet-400/30 bg-gradient-to-br from-[#111329] via-[#0b1224] to-[#071b26] shadow-lg shadow-violet-950/20">
+        <details id="audioMasterFolder" class="shrink-0 rounded-xl border border-violet-400/30 bg-[#0b1020] overflow-hidden">
+          <summary class="list-none flex items-center justify-between gap-3 cursor-pointer select-none px-3 py-3 text-sm font-extrabold text-violet-200 hover:bg-violet-400/10"><span>♫ AUDIO MASTER TOOLS</span><span class="text-[10px] font-bold text-violet-300">Click to open ▾</span></summary>
+          <section id="audioMasterPanel" class="max-h-[58vh] overflow-y-auto overscroll-contain rounded-b-xl border-t border-violet-400/20 bg-gradient-to-br from-[#111329] via-[#0b1224] to-[#071b26] shadow-lg shadow-violet-950/20">
           <div class="flex items-center justify-between gap-2 px-3 py-3 border-b border-violet-400/20">
             <div class="flex items-center gap-2"><span class="w-9 h-9 rounded-full border border-violet-300/50 bg-violet-500/15 flex items-center justify-center text-xl text-violet-200">♫</span><div><h3 class="text-xs font-black tracking-wide text-violet-100">AUDIO MASTER</h3><p class="text-[9px] text-slate-400">Clean voice · balanced sound · export-ready</p></div></div>
             <span id="audioMasterModeBadge" class="rounded-full border border-cyan-400/30 bg-cyan-400/10 px-2 py-1 text-[9px] font-bold text-cyan-200">SHORT AUDIO</span>
@@ -727,7 +729,8 @@
             <p class="text-[9px] text-slate-500">Warmth softens tone · Compressor evens volume · De-Esser softens sharp S sounds · Limiter helps prevent peaks.</p>
             <div class="flex items-center justify-between gap-2"><span id="audioMasterSaveStatus" class="text-[9px] text-emerald-300">Settings saved separately for this mode</span><button type="button" onclick="resetAudioMasterSettings()" class="rounded-lg border border-white/15 px-3 py-1.5 text-[10px] font-bold text-slate-300 hover:bg-white/5">Reset audio</button></div>
           </div>
-        </section>
+          </section>
+        </details>
         <details id="editingToolsFolder" class="shrink-0 rounded-xl border border-cyan-400/30 bg-[#080d1a] overflow-hidden">
           <summary class="list-none flex items-center justify-between gap-3 cursor-pointer select-none px-3 py-3 text-sm font-extrabold text-cyan-200 hover:bg-cyan-400/10">
             <span>🧰 EDITING TOOLS</span><span class="text-[10px] font-bold text-cyan-300">Click to open ▾</span>
@@ -2392,9 +2395,11 @@
       button.title=active?'Audio Master active — audio controls selected':'Open Audio Mastering';
     }
     function openAudioMasterPanel(){
-      const panel=document.getElementById('audioMasterPanel');if(!panel)return;
+      const folder=document.getElementById('audioMasterFolder');
+      const panel=document.getElementById('audioMasterPanel');if(!folder||!panel)return;
+      folder.open=true;
       setAudioMasterActive(true);
-      panel.scrollIntoView({behavior:'smooth',block:'center'});panel.classList.add('ring-2','ring-violet-400/60');
+      folder.scrollIntoView({behavior:'smooth',block:'center'});panel.classList.add('ring-2','ring-violet-400/60');
       setTimeout(()=>panel.classList.remove('ring-2','ring-violet-400/60'),1300);syncAudioMasterPanel();
     }
     function createMasteredAudioTrack(video,settings,context){
