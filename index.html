@@ -365,7 +365,53 @@
         height:231px !important;
       }
     }
-  </style>
+  
+    /* Final authoritative sizing: both preview windows use the exact same box. */
+    @media (min-width: 768px) {
+      #studioView #previewFrame,
+      #studioView #selectedClipPreviewFrame {
+        box-sizing:border-box !important;
+        display:flex !important;
+        align-items:center !important;
+        justify-content:center !important;
+        width:100% !important;
+        min-width:0 !important;
+        max-width:100% !important;
+        height:min(47vh, 360px) !important;
+        min-height:min(47vh, 360px) !important;
+        max-height:360px !important;
+        flex:0 0 min(47vh, 360px) !important;
+        margin-left:0 !important;
+        margin-right:0 !important;
+        aspect-ratio:auto !important;
+      }
+    }
+    @media (max-width: 767px) {
+      #studioView #previewFrame,
+      #studioView #selectedClipPreviewFrame {
+        box-sizing:border-box !important;
+        width:100% !important;
+        min-width:0 !important;
+        max-width:100% !important;
+        height:clamp(210px, 58vw, 300px) !important;
+        min-height:clamp(210px, 58vw, 300px) !important;
+        max-height:300px !important;
+        flex:0 0 clamp(210px, 58vw, 300px) !important;
+        margin-left:0 !important;
+        margin-right:0 !important;
+        aspect-ratio:auto !important;
+      }
+    }
+    #studioView #previewFrame video,
+    #studioView #previewFrame canvas,
+    #studioView #previewFrame iframe,
+    #studioView #selectedClipPreviewFrame video {
+      width:100% !important;
+      height:100% !important;
+      object-fit:contain !important;
+      object-position:center center !important;
+    }
+</style>
 </head>
 <body class="h-screen min-h-0 overflow-hidden flex flex-col antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
 
