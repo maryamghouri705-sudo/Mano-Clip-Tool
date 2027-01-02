@@ -3544,7 +3544,9 @@
       const playing = !!preview && !preview.paused && !preview.ended;
       const isFullVideo = getActiveProject()?.videoMode === 'full';
       const label = isFullVideo ? 'Full Video' : 'Short';
-      button.textContent = playing ? '❚❚ Pause ' + label : '▶ Play ' + label;
+      // Keep the transport control icon-only; descriptive text belongs in its accessible label.
+      button.textContent = playing ? '❚❚' : '▶';
+      button.title = (playing ? 'Pause ' : 'Play ') + label;
       button.setAttribute('aria-label', (playing ? 'Pause ' : 'Play ') + (isFullVideo ? 'full video' : 'selected short'));
     }
 
