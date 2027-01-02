@@ -412,6 +412,31 @@
       object-position:center center !important;
     }
 
+    /* Keep Selected Short Preview in its native vertical 9:16 format.
+       Full Original Video keeps its existing larger preview dimensions. */
+    @media (min-width: 768px) {
+      #studioView #selectedClipPreviewFrame {
+        box-sizing:border-box !important;
+        display:block !important;
+        width:130px !important;
+        min-width:130px !important;
+        max-width:130px !important;
+        height:231px !important;
+        min-height:231px !important;
+        max-height:231px !important;
+        flex:0 0 130px !important;
+        aspect-ratio:9 / 16 !important;
+        margin-left:auto !important;
+        margin-right:auto !important;
+      }
+    }
+    #studioView #selectedClipPreviewFrame video {
+      width:100% !important;
+      height:100% !important;
+      object-fit:cover !important;
+      object-position:center center !important;
+    }
+
     /* One shared transport/timeline aligned below both preview windows. */
     #studioView #sharedPreviewTimeline { display:block !important; width:100% !important; box-sizing:border-box !important; margin:4px 0 0 !important; min-height:42px !important; }
     #studioView #sharedPreviewTimeline > div:first-child { min-height:12px; }
