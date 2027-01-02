@@ -849,7 +849,12 @@
               <button id="mainPlayPauseBtn" onclick="togglePlayerAudioAndPlayback()" class="w-6 h-6 rounded-md emerald-cyan-btn text-slate-950 flex items-center justify-center font-black text-[10px] cursor-pointer shrink-0">▶</button>
               <input id="playerSeekSlider" type="range" min="0" max="100" value="0" oninput="scrubPlayer(this.value)" class="flex-1 min-w-0 accent-emerald-400 h-1 bg-white/10 rounded-lg cursor-pointer" aria-label="Seek full video timeline" />
               <span id="timeReadout" class="text-[9px] font-mono text-slate-400 shrink-0">0:00 / 0:30</span>
-              <button id="muteToggleBtn" onclick="toggleMuteAudio()" class="flex items-center justify-center w-7 h-6 rounded-md border border-emerald-400/30 bg-emerald-500/10 text-[11px] text-emerald-300 shrink-0" title="Toggle sound for previews" aria-label="Toggle sound for both previews"><span id="speakerEmoji">🔊</span></button>
+              <div class="relative flex items-center gap-1 shrink-0">
+                <div id="timelineVolumeControl" class="hidden items-center w-[82px] px-1.5 h-6 rounded-md border border-emerald-400/25 bg-slate-950/90">
+                  <input id="timelineVolumeSlider" type="range" min="0" max="100" value="100" oninput="setPlayerVolume(this.value)" class="w-full h-1 accent-emerald-400 cursor-pointer" aria-label="Preview volume" title="Adjust preview volume" />
+                </div>
+                <button id="muteToggleBtn" onclick="toggleTimelineVolumeControl()" class="flex items-center justify-center w-7 h-6 rounded-md border border-emerald-400/30 bg-emerald-500/10 text-[11px] text-emerald-300 shrink-0" title="Open volume control" aria-label="Open volume control"><span id="speakerEmoji">🔊</span></button>
+              </div>
             </div>
           </div>
 
@@ -3023,6 +3028,16 @@
       document.getElementById('overlayPlaySymbol').textContent = symbol;
     }
 
+    function toggleTimelineVolumeControl() {
+      const panel = document.getElementById('timelineVolumeControl');
+      if (!panel) return;
+      const opening = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !opening);
+      panel.classList.toggle('flex', opening);
+      const button = document.getElementById('muteToggleBtn');
+      if (button) button.setAttribute('aria-expanded', String(opening));
+    }
+
     function toggleMuteAudio() {
       audioEngine.unlock();
       audioEngine.setMuted(!audioEngine.isMuted);
@@ -3048,6 +3063,8 @@
     function updateAudioIndicators() {
       const pct = audioEngine.isMuted ? 0 : Math.round(audioEngine.volume * 100);
       document.getElementById('volumeRangeSlider').value = pct;
+      const timelineSlider = document.getElementById('timelineVolumeSlider');
+      if (timelineSlider) timelineSlider.value = pct;
       document.getElementById('volumePercentText').textContent = `${pct}%`;
 
       const pill = document.getElementById('audioStatusPill');
