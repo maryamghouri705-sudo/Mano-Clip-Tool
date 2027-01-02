@@ -504,7 +504,49 @@
     #studioView #shortPreviewTimeline > div { min-height:26px !important; height:26px !important; }
     #studioView #shortPreviewTimeline #shortTimelinePlayBtn { width:24px !important; height:24px !important; }
     #studioView #fullPreviewTimeline #mainPlayPauseBtn { width:24px !important; height:24px !important; }
-</style>
+
+    /* Final preview correction: identical monitor dimensions and both independent timelines visible. */
+    #studioView #manoPreviewGrid {
+      align-items:start !important;
+      grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    }
+    #studioView #manoPreviewGrid > .sapphire-card {
+      display:flex !important;
+      flex-direction:column !important;
+      align-items:stretch !important;
+      height:auto !important;
+      min-height:0 !important;
+      overflow:visible !important;
+    }
+    #studioView #previewFrame,
+    #studioView #selectedClipPreviewFrame {
+      box-sizing:border-box !important;
+      width:100% !important;
+      min-width:0 !important;
+      max-width:100% !important;
+      height:clamp(190px,30vh,260px) !important;
+      min-height:clamp(190px,30vh,260px) !important;
+      max-height:260px !important;
+      flex:0 0 clamp(190px,30vh,260px) !important;
+      aspect-ratio:auto !important;
+      margin:0 !important;
+    }
+    #studioView #fullPreviewTimeline,
+    #studioView #shortPreviewTimeline {
+      display:block !important;
+      box-sizing:border-box !important;
+      width:100% !important;
+      height:38px !important;
+      min-height:38px !important;
+      max-height:38px !important;
+      flex:0 0 38px !important;
+      margin:4px 0 0 !important;
+      overflow:visible !important;
+    }
+    @media(max-width:767px) {
+      #studioView #manoPreviewGrid {grid-template-columns:minmax(0,1fr) !important;}
+    }
+  </style>
 </head>
 <body class="h-screen min-h-0 overflow-hidden flex flex-col antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
 
