@@ -3746,15 +3746,41 @@
         previewFrame.style.maxHeight = '360px';
         previewFrame.style.aspectRatio = 'auto';
         previewFrame.style.borderColor = isFullVideo ? 'rgba(34,211,238,.65)' : 'rgba(52,211,153,.65)';
-        preview.style.objectFit = 'contain';
-        preview.style.objectPosition = 'center';
+        // Full mode fills the viewport. Short mode shows a true centered 9:16
+        // portrait canvas inside the same outer viewport as Full Video.
+        if (isFullVideo) {
+          preview.style.setProperty('width', '100%', 'important');
+          preview.style.setProperty('height', '100%', 'important');
+          preview.style.setProperty('left', '0', 'important');
+          preview.style.setProperty('right', '0', 'important');
+          preview.style.setProperty('top', '0', 'important');
+          preview.style.setProperty('bottom', '0', 'important');
+          preview.style.setProperty('object-fit', 'contain', 'important');
+          preview.style.setProperty('object-position', 'center', 'important');
+          preview.style.setProperty('transform', 'none', 'important');
+        } else {
+          preview.style.setProperty('width', 'auto', 'important');
+          preview.style.setProperty('height', '100%', 'important');
+          preview.style.setProperty('min-width', '0', 'important');
+          preview.style.setProperty('min-height', '0', 'important');
+          preview.style.setProperty('max-width', 'none', 'important');
+          preview.style.setProperty('max-height', '100%', 'important');
+          preview.style.setProperty('aspect-ratio', '9 / 16', 'important');
+          preview.style.setProperty('left', '50%', 'important');
+          preview.style.setProperty('right', 'auto', 'important');
+          preview.style.setProperty('top', '0', 'important');
+          preview.style.setProperty('bottom', '0', 'important');
+          preview.style.setProperty('object-fit', 'cover', 'important');
+          preview.style.setProperty('object-position', 'center', 'important');
+          preview.style.setProperty('transform', 'translateX(-50%)', 'important');
+        }
       }
       const shortBadge = document.getElementById('shortAspectBadge');
       if (shortBadge) shortBadge.classList.toggle('hidden', isFullVideo);
       const modePreviewHeading = document.getElementById('selectedPreviewTitle');
       const modeTimelineHeading = document.getElementById('shortTimelineTitle');
       if (modePreviewHeading) modePreviewHeading.textContent = isFullVideo ? 'Full Video Preview' : 'Selected Short Preview';
-      if (modeTimelineHeading) modeTimelineHeading.textContent = 'SHORT TIMELINE';
+      if (modeTimelineHeading) modeTimelineHeading.textContent = isFullVideo ? 'FULL VIDEO TIMELINE' : 'SHORT TIMELINE';
       const clipKey = proj.id + ':' + (isFullVideo ? 'gallery-short-' + previewIdx : previewIdx) + ':' + bounds.start + ':' + bounds.end;
 
       if (placeholder) {
