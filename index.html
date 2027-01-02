@@ -631,17 +631,19 @@
             <span id="selectedShortTiming" class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[9px] font-bold">Select a Short</span>
           </div>
           <div id="selectedClipPreviewFrame" class="relative mx-auto rounded-xl overflow-hidden bg-black border-2 border-emerald-400/50 shadow-lg" style="display:block;flex:none;width:130px;min-width:130px;max-width:130px;height:231px;min-height:231px;max-height:231px;aspect-ratio:9/16;">
-            <video id="selectedClipVideoElement" class="bg-black" style="position:absolute;inset:0;display:block;width:100%;height:100%;min-width:100%;min-height:100%;max-width:none;max-height:none;object-fit:cover;object-position:center;transform:none;" playsinline muted controls></video>
+            <video id="selectedClipVideoElement" class="bg-black" style="position:absolute;inset:0;display:block;width:100%;height:100%;min-width:100%;min-height:100%;max-width:none;max-height:none;object-fit:cover;object-position:center;transform:none;" playsinline muted></video>
             <div id="shortTextPreviewOverlay" class="hidden absolute left-[5%] w-[90%] z-10 rounded-md bg-black/65 px-2 py-1 text-center text-white text-[10px] font-bold pointer-events-none" style="top:82%;"></div>
             <div id="selectedClipVideoPlaceholder" class="absolute inset-0 flex items-center justify-center bg-[#080d1a] text-center p-4 text-[11px] text-slate-400 pointer-events-none">
               Run Start Clipping, then select a Short below. Only that cut will play here.
             </div>
           </div>
-          <div class="w-full mt-1 rounded-lg bg-[#080d1a] border border-emerald-400/20 px-2 py-1.5 space-y-1">
+          <div class="w-full mt-1 rounded-lg bg-[#080d1a] border border-emerald-400/20 px-2 py-1.5 space-y-1.5">
             <div class="flex items-center justify-between text-[9px] font-mono text-slate-400"><span id="shortTimelineTitle">SHORT TIMELINE</span><span id="shortTimelineReadout">0:00 / 0:00</span></div>
-            <input id="shortTimelineSlider" type="range" min="0" max="100" value="0" oninput="seekShortTimeline(this.value)" class="w-full accent-emerald-400 h-1.5 cursor-pointer" aria-label="Seek selected video timeline" />
-            <div class="flex justify-between text-[8px] font-mono text-slate-500"><span>0:00</span><span id="shortTimelineEnd">0:00</span></div>
-            <button id="shortTimelinePlayBtn" type="button" onclick="toggleSelectedShortPlayback()" class="w-full rounded-md border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/20">▶ Play Short</button>
+            <div class="flex items-center gap-2">
+              <button id="shortTimelinePlayBtn" type="button" onclick="toggleSelectedShortPlayback()" class="w-8 h-8 shrink-0 rounded-lg border border-emerald-400/30 bg-emerald-500/10 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/20">▶</button>
+              <input id="shortTimelineSlider" type="range" min="0" max="100" value="0" oninput="seekShortTimeline(this.value)" class="min-w-0 flex-1 accent-emerald-400 h-1.5 cursor-pointer" aria-label="Seek selected video timeline" />
+              <span id="shortTimelineEnd" class="text-[9px] font-mono text-slate-500 shrink-0">0:00</span>
+            </div>
           </div>
           <div id="viralShortsContainer" class="flex-1 min-h-[100px] max-h-[220px] overflow-y-auto space-y-2 pr-1">
             <!-- Generated clip selection cards appear here -->
