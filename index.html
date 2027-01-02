@@ -198,6 +198,30 @@
     }
 
   </style>
+  <style>
+    /* Studio desktop alignment: keep workflow controls on one clean row and equalize panels. */
+    @media (min-width: 1024px) {
+      #studioView { height:100dvh; max-height:100dvh; overflow:hidden !important; }
+      #studioView > header { height:64px; min-height:64px; padding-left:14px; padding-right:14px; gap:12px; }
+      #workflowProgressNav { display:flex !important; align-items:center; justify-content:center; gap:clamp(7px,1vw,16px); min-width:0; }
+      #workflowProgressNav > div[id$="Pill"] { display:flex; align-items:center; gap:6px; white-space:nowrap; }
+      #workflowProgressNav > span[id^="stepConnector"] { flex:0 0 18px; width:18px; }
+      #workflowProgressNav [data-step-icon] { width:21px; height:21px; min-width:21px; border-width:1.5px; font-size:10px; }
+      #audioMasterQuickBtn { width:34px; height:34px; min-width:34px; margin:0 2px; }
+      #studioView > header > button { flex:0 0 auto; }
+      #studioView > div.grid { height:calc(100dvh - 64px); min-height:0; overflow:hidden; align-items:stretch; grid-template-rows:minmax(0,1fr); }
+      #studioView > div.grid > section { height:100%; min-height:0; }
+      #studioView > div.grid > section:nth-child(2) { min-height:0; overflow:hidden; }
+      #studioView > div.grid > section:nth-child(2) > div.grid { height:100%; min-height:0; align-items:stretch; }
+      #studioView > div.grid > section:nth-child(2) > div.grid > div { height:100%; min-height:0; }
+      #studioView > div.grid > section:last-child { overflow-y:auto; scrollbar-width:thin; }
+      #studioView #editingToolsFolder { flex:0 0 auto; }
+    }
+    @media (max-width: 1023px) {
+      #workflowProgressNav { flex-wrap:wrap; justify-content:center; }
+      #studioView > div.grid > section { min-height:420px; }
+    }
+  </style>
 </head>
 <body class="h-screen min-h-0 overflow-hidden flex flex-col antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
 
@@ -341,7 +365,7 @@
     <header class="bg-[#0b1120] border-b border-cyan-500/15 px-4 sm:px-6 h-14 min-h-[56px] shrink-0 flex items-center justify-between gap-3 sticky top-0 z-30">
 
       <!-- Four-step workflow progress: each check appears only after its task succeeds -->
-      <div id="workflowProgressNav" class="hidden md:grid text-xs font-semibold" aria-label="Video workflow progress">
+      <div id="workflowProgressNav" class="hidden md:flex items-center justify-center gap-2.5 whitespace-nowrap text-xs font-semibold flex-1 min-w-0 overflow-x-auto px-2" aria-label="Video workflow progress">
         <div id="stepSelectPill" class="flex items-center gap-1.5 text-slate-500">
           <span data-step-icon class="w-4 h-4 rounded-full border border-slate-600 flex items-center justify-center text-[10px] font-black"></span>
           <span>Select Video</span>
@@ -358,7 +382,7 @@
           <span data-step-icon class="w-4 h-4 rounded-full border border-slate-600 flex items-center justify-center text-[10px] font-black"></span>
           <span>Editor</span>
         </div>
-        <button type="button" id="audioMasterQuickBtn" onclick="openAudioMasterPanel()" title="Open Audio Mastering" class="ml-1 w-8 h-8 shrink-0 rounded-full border border-violet-400/60 bg-gradient-to-br from-violet-500/25 to-cyan-500/20 text-violet-200 shadow-lg shadow-violet-900/20 flex items-center justify-center text-sm hover:scale-105 transition">♫</button>
+        <button type="button" id="audioMasterQuickBtn" onclick="openAudioMasterPanel()" title="Open Audio Mastering" class="ml-1 w-9 h-9 shrink-0 rounded-full border-2 border-violet-300/70 bg-gradient-to-br from-violet-500/30 to-cyan-500/25 text-violet-100 shadow-lg shadow-violet-900/30 flex items-center justify-center text-base font-black hover:scale-105 transition" aria-label="Audio Master">♫</button>
         <span id="stepConnector4" class="w-6 h-[1px] bg-slate-700"></span>
         <div id="stepBrollPill" class="flex items-center gap-1.5 text-slate-500">
           <span data-step-icon class="w-4 h-4 rounded-full border border-slate-600 flex items-center justify-center text-[10px] font-black"></span>
