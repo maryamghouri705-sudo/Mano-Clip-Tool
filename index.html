@@ -421,6 +421,30 @@
 #studioView #shortPreviewTimeline{display:block!important;width:100%!important;box-sizing:border-box!important;margin:4px 0 0!important;min-height:38px!important;padding:5px 8px!important}#studioView #shortPreviewTimeline #shortTimelinePlayBtn{width:26px!important;height:26px!important}#studioView #sharedPreviewTimeline{display:none!important}#studioView #timelinePanel{display:none!important}
 
 #studioView #fullPreviewTimeline{display:block!important;width:100%!important;box-sizing:border-box!important;margin:4px 0 0!important;min-height:42px!important;padding:7px 10px!important}#studioView #fullPreviewTimeline input[type="range"]{width:100%;cursor:pointer}
+
+    /* Always-visible seek tracks: green played portion, slate remaining portion. */
+    #studioView #playerSeekSlider,
+    #studioView #shortTimelineSlider {
+      background-color:#263449 !important;
+      background-image:linear-gradient(to right,#34d399 0%,#34d399 0%,rgba(255,255,255,.22) 0%,rgba(255,255,255,.22) 100%) !important;
+      background-repeat:no-repeat !important;
+    }
+    #studioView #playerSeekSlider::-webkit-slider-runnable-track,
+    #studioView #shortTimelineSlider::-webkit-slider-runnable-track {
+      background:transparent !important;
+    }
+    #studioView #playerSeekSlider::-moz-range-track,
+    #studioView #shortTimelineSlider::-moz-range-track {
+      background:rgba(255,255,255,.22) !important;
+      height:6px !important;
+      border-radius:9999px !important;
+    }
+    #studioView #playerSeekSlider::-moz-range-progress,
+    #studioView #shortTimelineSlider::-moz-range-progress {
+      background:#34d399 !important;
+      height:6px !important;
+      border-radius:9999px !important;
+    }
 </style>
 </head>
 <body class="h-screen min-h-0 overflow-hidden flex flex-col antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
@@ -3031,11 +3055,17 @@
       }
     }
 
-    function updatePlayerSeekVisual(value) {
-      const slider = document.getElementById('playerSeekSlider');
+    function updateSeekTrackVisual(slider, value) {
       if (!slider) return;
       const pct = Math.max(0, Math.min(100, Number(value) || 0));
-      slider.style.background = `linear-gradient(to right, #34d399 0%, #34d399 ${pct}%, rgba(255,255,255,0.12) ${pct}%, rgba(255,255,255,0.12) 100%)`;
+      const track = `linear-gradient(to right, #34d399 0%, #34d399 ${pct}%, rgba(255,255,255,0.22) ${pct}%, rgba(255,255,255,0.22) 100%)`;
+      slider.style.setProperty('background-image', track, 'important');
+      slider.style.setProperty('background-color', '#263449', 'important');
+      slider.style.setProperty('background-repeat', 'no-repeat', 'important');
+    }
+
+    function updatePlayerSeekVisual(value) {
+      updateSeekTrackVisual(document.getElementById('playerSeekSlider'), value);
     }
 
     let playerSeekFrameVideo = null;
@@ -3394,7 +3424,7 @@
         if (timelineTitle) timelineTitle.textContent = 'FULL VIDEO TIMELINE';
         if (timelineEnd) timelineEnd.textContent = durationLabel;
         if (timelineReadout) timelineReadout.textContent = '0:00 / ' + durationLabel;
-        if (timelineSlider) { timelineSlider.min = '0'; timelineSlider.max = '100'; timelineSlider.value = 0; }
+        if (timelineSlider) { timelineSlider.min = '0'; timelineSlider.max = '100'; timelineSlider.value = 0; updateSeekTrackVisual(timelineSlider, 0); }
         if (fullPlaceholder) fullPlaceholder.classList.add('hidden');
         updateShortTimelinePlayButton();
         updateWorkflowProgress();
@@ -3709,7 +3739,11 @@
         const elapsed = Math.max(0, Math.min(timelineDuration, preview.currentTime - timelineStart));
         const slider = document.getElementById('shortTimelineSlider');
         const readout = document.getElementById('shortTimelineReadout');
-        if (slider) slider.value = timelineDuration > 0 ? elapsed / timelineDuration * 100 : 0;
+        const shortPct = timelineDuration > 0 ? elapsed / timelineDuration * 100 : 0;
+        if (slider) {
+          slider.value = shortPct;
+          updateSeekTrackVisual(slider, shortPct);
+        }
         if (readout) readout.textContent = formatTime(elapsed) + ' / ' + formatTime(timelineDuration);
         // Playback scrubbing is a media timeline, not Full Video preparation progress.
         // The Full Video workflow circle is driven only by startFullVideoStage().
@@ -3732,7 +3766,10 @@
       const shortSlider = document.getElementById('shortTimelineSlider');
       if (shortEnd) shortEnd.textContent = formatTime(bounds.duration);
       if (shortReadout) shortReadout.textContent = '0:00 / ' + formatTime(bounds.duration);
-      if (shortSlider) shortSlider.value = 0;
+      if (shortSlider) {
+        shortSlider.value = 0;
+        updateSeekTrackVisual(shortSlider, 0);
+      }
       updateShortTimelinePlayButton();
 
       if (preview.dataset.clipKey !== clipKey || preview.dataset.projectUrl !== proj.videoUrl) {
