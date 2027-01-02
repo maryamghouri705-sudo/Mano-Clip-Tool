@@ -273,6 +273,24 @@
       #studioView > div.grid > section:last-child { overflow:visible; }
     }
 
+    /* Match both video preview windows to the same landscape viewport. */
+    #studioView #selectedClipPreviewFrame {
+      display:block !important;
+      flex:0 0 auto !important;
+      width:100% !important;
+      min-width:0 !important;
+      max-width:100% !important;
+      height:min(47vh,360px) !important;
+      min-height:0 !important;
+      max-height:360px !important;
+      margin-left:0 !important;
+      margin-right:0 !important;
+      aspect-ratio:16 / 9 !important;
+    }
+    #studioView #selectedClipVideoElement {
+      object-fit:contain !important;
+      object-position:center !important;
+    }
     /* Restore the video workspace: larger usable preview area, slim timeline strip. */
     @media (min-width: 1024px) {
       #studioView > div.grid > section:nth-child(2) {
