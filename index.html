@@ -228,6 +228,14 @@
     .mano-empty-track{color:#53657b;font-size:9px;border:1px dashed rgba(100,116,139,.22);border-radius:3px;padding:3px 8px;width:100%}
     @media(min-width:1024px){#manoCenterColumn.mano-tools-collapsed{grid-column:span 10 / span 10}#manoToolsSidebar.mano-sidebar-collapsed{display:none}}
     @media(max-width:1023px){.mano-timeline-ruler,.mano-track-row{grid-template-columns:112px minmax(620px,1fr)}#manoToolsSidebar.mano-sidebar-collapsed{display:none}}
+
+    /* Keep both preview monitors and their individual seek bars visible at equal height.
+       The lower editor can scroll independently when the viewport is short. */
+    #manoCenterColumn{overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior-y:contain}
+    #manoPreviewGrid{flex:0 0 auto!important;align-items:stretch}
+    #manoPreviewGrid > .sapphire-card{min-height:0;align-self:stretch}
+    #previewFrame,#selectedClipPreviewFrame{height:min(34vh,260px)!important;min-height:min(34vh,260px)!important;max-height:260px!important}
+    #fullPreviewTimeline,#shortPreviewTimeline{display:block!important;min-height:30px;flex:0 0 auto}
   </style>
   <style>
     /* Stable studio layout: one workflow row, matched preview cards and a shared timeline. */
@@ -809,7 +817,7 @@
       <section id="manoCenterColumn" class="lg:col-span-8 flex flex-col gap-1.5 min-h-0 overflow-visible lg:overflow-hidden">
         
         <!-- Dual preview frames: uploaded original video and generated clips -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-1.5 flex-1 min-h-0">
+        <div id="manoPreviewGrid" class="grid grid-cols-1 md:grid-cols-2 gap-1.5 flex-none min-h-0">
         <!-- ORIGINAL UPLOADED VIDEO FRAME -->
         <div class="sapphire-card rounded-xl p-2 flex flex-col items-center gap-1.5 relative min-w-0">
           
@@ -907,7 +915,7 @@
             <span id="selectedShortTiming" class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[9px] font-bold">Select a Short</span>
 <div class="flex items-center gap-1 ml-auto min-w-0"><select id="shortClipSelect" aria-label="Select short" onchange="selectViralClip(Number(this.value))" class="w-24 h-7 min-w-0 rounded-md border border-cyan-400/30 bg-[#101a2a] px-1 text-[9px] font-bold text-white"><option value="0">Short 1</option></select><button id="shortDownloadButton" type="button" onclick="downloadNextShort()" title="Download selected short" aria-label="Download selected short" class="w-7 h-7 shrink-0 rounded-md emerald-cyan-btn text-slate-950 text-sm font-black cursor-pointer shadow">↓</button></div>
           </div>
-          <div id="selectedClipPreviewFrame" class="relative mx-auto rounded-xl overflow-hidden bg-black border-2 border-emerald-400/50 shadow-lg" style="display:flex;align-items:center;justify-content:center;flex:0 0 auto;width:100%;min-width:0;max-width:100%;height:min(47vh,360px);min-height:min(47vh,360px);max-height:360px;aspect-ratio:auto;">
+          <div id="selectedClipPreviewFrame" class="relative mx-auto rounded-xl overflow-hidden bg-black border-2 border-emerald-400/50 shadow-lg" style="display:flex;align-items:center;justify-content:center;flex:0 0 auto;width:100%;min-width:0;max-width:100%;height:min(34vh,260px);min-height:min(34vh,260px);max-height:260px;aspect-ratio:auto;">
             <video id="selectedClipVideoElement" class="bg-black" style="position:absolute;inset:0;display:block;width:100%;height:100%;min-width:100%;min-height:100%;max-width:none;max-height:none;object-fit:contain;object-position:center;transform:none;" playsinline muted></video>
             <div id="shortAspectBadge" class="hidden absolute top-2 left-2 z-20 rounded-md border border-emerald-300/50 bg-black/80 px-2 py-1 text-[10px] font-black tracking-wide text-emerald-200 pointer-events-none">SHORT · 9:16 VERTICAL</div>
             <div id="shortTextPreviewOverlay" class="hidden absolute left-[5%] w-[90%] z-10 rounded-md bg-black/65 px-2 py-1 text-center text-white text-[10px] font-bold pointer-events-none" style="top:82%;"></div>
